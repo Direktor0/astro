@@ -1,0 +1,7 @@
+{
+  "name": "astro-app",
+  "version": "1.0.0",
+  "dependencies": {
+    "astronomy-engine": "^2.1.19"
+  }
+}
