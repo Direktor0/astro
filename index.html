@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Наталка</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0e1016;
+      --surface: #171a23;
+      --surface-2: #212532;
+      --border: #2b3040;
+      --text: #f0f2f8;
+      --muted: #8a92a6;
+      --accent: #dfb452;
+      --accent-fg: #101218;
+      --user-bubble: #f0f2f8;
+      --user-text: #0e1016;
+      --soft: #5ea3d0;
+      --hard: #d45d5d;
+    }
+
+    body.light {
+      --bg: #f5f6f9;
+      --surface: #ffffff;
+      --surface-2: #eceef4;
+      --border: #d9dde8;
+      --text: #151821;
+      --muted: #656d82;
+      --accent: #b88922;
+      --accent-fg: #ffffff;
+      --user-bubble: #151821;
+      --user-text: #ffffff;
+      --soft: #2976a8;
+      --hard: #be3a3a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* HEADER */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      flex-shrink: 0;
+      z-index: 10;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:active { background: var(--surface-2); }
+
+    .header-center { text-align: center; min-width: 0; }
+    .header-title { font-size: 16px; font-weight: 700; letter-spacing: -0.2px; }
+    .header-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .theme-switch {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+    }
+    .theme-btn {
+      width: 30px;
+      height: 28px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .theme-btn.active {
+      background: var(--surface-2);
+      color: var(--accent);
+    }
+
+    /* SCROLLABLE HOME + CHAT */
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .wheel-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .wheel-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .wheel-name { font-size: 13.5px; font-weight: 700; }
+    .wheel-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .wheel-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .wheel-box {
+      width: 100%;
+      max-width: 312px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+    }
+    .wheel-box svg { width: 100%; height: 100%; display: block; }
+
+    @keyframes wheelOrbit {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .zodiac-ring {
+      transform-origin: 200px 200px;
+      animation: wheelOrbit 200s linear infinite;
+    }
+    .wheel-box.paused .zodiac-ring {
+      animation-play-state: paused;
+    }
+
+    .interactive-bar {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .interactive-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .interactive-sel { font-weight: 700; color: var(--accent); }
+    .interactive-hint { color: var(--muted); font-size: 11px; }
+
+    .aspect-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .aspect-pills::-webkit-scrollbar { display: none; }
+    .asp-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11.5px;
+      padding: 5px 9px;
+      border-radius: 8px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .asp-pill.hard { border-color: rgba(212, 93, 93, 0.55); }
+    .asp-pill.soft { border-color: rgba(94, 163, 208, 0.55); }
+
+    .cta-btn {
+      width: 100%;
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: none;
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* TAROT BOX (when Tarot mode active) */
+    .tarot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tarot-card.show { display: flex; }
+    .tarot-title { font-size: 14px; font-weight: 700; color: var(--accent); }
+    .tarot-desc { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+
+    /* CHAT MESSAGES */
+    .chat-controls { display: flex; justify-content: center; }
+    .ghost-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .msg-user {
+      align-self: flex-end;
+      background: var(--user-bubble);
+      color: var(--user-text);
+      padding: 10px 14px;
+      border-radius: 16px 16px 4px 16px;
+      font-size: 14px;
+      max-width: 84%;
+      line-height: 1.4;
+      font-weight: 500;
+    }
+    .msg-ai-row {
+      display: flex;
+      gap: 9px;
+      align-items: flex-start;
+      max-width: 94%;
+    }
+    .msg-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+    .msg-ai {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 11px 13px;
+      border-radius: 6px 16px 16px 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+    .msg-ctx {
+      margin-top: 7px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* BOTTOM INPUT BAR */
+    .chips {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 6px 14px 8px;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .input-row {
+      padding: 8px 14px 14px;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .input-field {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 13px;
+      color: var(--text);
+      font-size: 14.5px;
+      outline: none;
+    }
+    .input-field:focus { border-color: var(--accent); }
+    .send-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: none;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* DRAWER */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.62);
+      z-index: 40;
+      display: none;
+    }
+    .backdrop.open { display: block; }
+
+    .drawer {
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      width: 86%;
+      max-width: 340px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      z-index: 50;
+      transform: translateX(-100%);
+      transition: transform 0.22s ease;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .drawer.open { transform: translateX(0); }
+
+    .menu-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+    .menu-tab {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 6px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .menu-tab.active {
+      background: var(--surface-2);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .lesson-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      line-height: 1.42;
+    }
+    .lesson-card strong { color: var(--accent); display: block; margin-bottom: 3px; }
+
+    .lbl { font-size: 11.5px; color: var(--muted); margin: 8px 0 4px; }
+    .inp, .sel {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 14px;
+    }
+    .sub-btn {
+      width: 100%;
+      margin-top: 10px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: none;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .saved-row {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 10px;
+      margin-top: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .saved-row.active { border-color: var(--accent); }
+    .mini-act {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <button class="icon-btn" id="menuOpen" aria-label="Меню">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+      <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+    </svg>
+  </button>
+
+  <div class="header-center">
+    <div class="header-title" id="topTitle">Наталка</div>
+    <div class="header-sub" id="topSub">Загрузка...</div>
+  </div>
+
+  <!-- Астрологическое Солнце (точка в круге) и Серп Луны -->
+  <div class="theme-switch">
+    <button class="theme-btn" id="dayBtn" title="День">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="7.5"/>
+        <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/>
+      </svg>
+    </button>
+    <button class="theme-btn active" id="nightBtn" title="Ночь">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M15 4.5A8.5 8.5 0 1 0 19.5 19 7 7 0 0 1 15 4.5z"/>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="scroll-area" id="feed">
+  <!-- ДОМАШНИЙ ВРАЩАЮЩИЙСЯ КРУГ -->
+  <section class="wheel-panel" id="wheelPanel">
+    <div class="wheel-top">
+      <div>
+        <div class="wheel-name" id="wName">Карта дня · Москва</div>
+        <div class="wheel-meta" id="wMeta">ASC — · MC —</div>
+      </div>
+      <span class="wheel-tag" id="wBadge">Сегодня · МСК</span>
+    </div>
+
+    <div class="wheel-box" id="wheelBox"></div>
+
+    <!-- ПАНЕЛЬ ВОПРОСА ПОД КРУГОМ + АВТОПОДСТАНОВКА ПРИ НАЖАТИИ НА ЭЛЕМЕНТ -->
+    <div class="interactive-bar">
+      <div class="interactive-head">
+        <span>Выбрано: <span class="interactive-sel" id="selLabel">Солнце</span></span>
+        <span class="interactive-hint" id="selHint">Тапни по планете или аспекту</span>
+      </div>
+      <div class="aspect-pills" id="aspectPills"></div>
+      <button class="mini-act" id="spinToggle" style="align-self:flex-start;">⟳ Пауза / Вращение</button>
+    </div>
+
+    <button class="cta-btn" id="homeCreateBtn" style="display:none;">+ Создать свою натальную карту</button>
+  </section>
+
+  <!-- БЛОК АРКАНА ТАРО (ПОКАЗЫВАЕТСЯ В РЕЖИМЕ ТАРО) -->
+  <section class="tarot-card" id="tarotCardBox">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <span class="tarot-title" id="tarotName">Аркан не вытянут</span>
+      <button class="mini-act" id="drawTarotBtn">Вытянуть аркан</button>
+    </div>
+    <div class="tarot-desc" id="tarotDesc">Нажми «Вытянуть аркан», чтобы подставить вопрос по старшему аркану в панель ниже.</div>
+  </section>
+
+  <div class="chat-controls">
+    <button class="ghost-pill" id="clearBtn">↺ Новый диалог</button>
+  </div>
+</main>
+
+<div class="chips" id="chips"></div>
+
+<div class="input-row">
+  <input class="input-field" id="qInput" maxlength="220" placeholder="Вопрос в нейросеть (до 220 симв.)..." />
+  <button class="send-btn" id="sendBtn">↑</button>
+</div>
+
+<!-- МЕНЮ -->
+<div class="backdrop" id="backdrop"></div>
+<aside class="drawer" id="drawer">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <strong style="font-size:15px;">Навигация</strong>
+    <button class="icon-btn" id="menuClose">✕</button>
+  </div>
+
+  <div class="menu-tabs">
+    <button class="menu-tab active" data-tab="charts">Натальные карты</button>
+    <button class="menu-tab" data-tab="guide">Обучалка</button>
+    <button class="menu-tab" data-tab="synastry">Синастрия</button>
+    <button class="menu-tab" data-tab="tarot">Аркан Таро</button>
+  </div>
+
+  <!-- 1. НАТАЛЬНЫЕ КАРТЫ (СОХРАНЁННЫЕ + СОЗДАНИЕ) -->
+  <div id="pane-charts">
+    <div style="font-size:11.5px;color:var(--muted);">Сохранённые карты · TG <span id="tgUid">guest</span></div>
+    <div id="savedContainer"></div>
+
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+      <strong style="font-size:13px;">Новая натальная карта</strong>
+      <div class="lbl">Имя</div>
+      <input class="inp" id="fName" placeholder="Имя" />
+      <div class="lbl">Дата рождения</div>
+      <input class="inp" id="fDate" type="date" value="1995-05-15" />
+      <div class="lbl">Время рождения</div>
+      <input class="inp" id="fTime" type="time" value="12:00" />
+      <div class="lbl">Город</div>
+      <input class="inp" id="fCity" value="Москва" />
+      <button class="sub-btn" id="saveChartBtn">Рассчитать и сохранить</button>
+    </div>
+  </div>
+
+  <!-- 2. ОБУЧАЛКА (3 ГРАФЫ) -->
+  <div id="pane-guide" style="display:none;flex-direction:column;gap:8px;">
+    <div class="lesson-card">
+      <strong>Графа 1 · Планеты и знаки</strong>
+      Планета задаёт внутренний механизм (воля, эмоции, финансы, дисциплина), а знак — форму его проявления.
+    </div>
+    <div class="lesson-card">
+      <strong>Графа 2 · Дома гороскопа</strong>
+      12 домов показывают сферы жизни от Асцендента (ASC): личность, деньги, окружение, карьера и партнёрство.
+    </div>
+    <div class="lesson-card">
+      <strong>Графа 3 · Аспекты</strong>
+      Связи между планетами в градусах: квадраты и оппозиции дают трение и рост, трины и секстили — поток, соединения — сплав.
+    </div>
+  </div>
+
+  <!-- 3. СИНАСТРИЯ -->
+  <div id="pane-synastry" style="display:none;">
+    <div class="lbl">Первая карта</div>
+    <select class="sel" id="sCard1"></select>
+    <div class="lbl">Вторая карта</div>
+    <select class="sel" id="sCard2"></select>
+    <button class="sub-btn" id="runSynastryBtn">Открыть режим синастрии</button>
+  </div>
+
+  <!-- 4. АРКАН ТАРО -->
+  <div id="pane-tarot" style="display:none;">
+    <div class="lbl">Карта для привязки</div>
+    <select class="sel" id="tCard"></select>
+    <button class="sub-btn" id="openTarotModeBtn">Перейти к Аркану Таро</button>
+  </div>
+</aside>
+
+<script>
+  const tg = window.Telegram?.WebApp;
+  if (tg) { tg.ready(); tg.expand(); }
+
+  const tgUser = tg?.initDataUnsafe?.user;
+  const scope = tgUser?.id ? `tg_${tgUser.id}` : "web_guest";
+  document.getElementById("tgUid").textContent = tgUser?.id || "guest";
+
+  const KEY_CHARTS = `astro_v3_charts_${scope}`;
+  const KEY_ACTIVE = `astro_v3_active_${scope}`;
+
+  const ZODIAC_GLYPHS = [
+    "♈\uFE0E","♉\uFE0E","♊\uFE0E","♋\uFE0E","♌\uFE0E","♍\uFE0E",
+    "♎\uFE0E","♏\uFE0E","♐\uFE0E","♑\uFE0E","♒\uFE0E","♓\uFE0E"
+  ];
+  const PLANET_GLYPHS = {
+    "Солнце": "☉\uFE0E", "Луна": "☽\uFE0E", "Меркурий": "☿\uFE0E", "Венера": "♀\uFE0E", "Марс": "♂\uFE0E",
+    "Юпитер": "♃\uFE0E", "Сатурн": "♄\uFE0E", "Уран": "♅\uFE0E", "Нептун": "♆\uFE0E", "Плутон": "♇\uFE0E"
+  };
+
+  const ARCANA = [
+    { name: "0. Шут", meaning: "Обнуление, старт с чистого листа, шаг в неизвестность." },
+    { name: "I. Маг", meaning: "Концентрация воли, инструменты в руках, прямое действие." },
+    { name: "II. Жрица", meaning: "Скрытая информация, интуиция, наблюдение без спешки." },
+    { name: "III. Императрица", meaning: "Рост, материальная база, телесность и накопление." },
+    { name: "IV. Император", meaning: "Структура, границы, порядок, ответственность и контроль." },
+    { name: "V. Иерофант", meaning: "Правила, система, обучение и проверка принципов." },
+    { name: "VI. Влюблённые", meaning: "Выбор ценности, союз и внутренняя развилка." },
+    { name: "VII. Колесница", meaning: "Прорыв, движение, удержание поводьев в разных потоках." },
+    { name: "VIII. Сила", meaning: "Спокойная выдержка и мягкое управление импульсом." },
+    { name: "IX. Отшельник", meaning: "Автономия, пауза, поиск собственной опоры." },
+    { name: "X. Колесо Фортуны", meaning: "Поворот цикла, смена обстоятельств и шансов." },
+    { name: "XI. Справедливость", meaning: "Баланс причин и следствий, честный расчёт." },
+    { name: "XII. Повешенный", meaning: "Стоп-кран, смена угла зрения через паузу." },
+    { name: "XIII. Смерть", meaning: "Завершение старого этапа и неизбежная трансформация." },
+    { name: "XIV. Умеренность", meaning: "Мера, настройка ритма, совмещение крайностей." },
+    { name: "XV. Дьявол", meaning: "Зависимость, искушение, материальная хватка и тень." },
+    { name: "XVI. Башня", meaning: "Резкий слом устаревших конструкций и иллюзий." },
+    { name: "XVII. Звезда", meaning: "Ясный ориентир, восстановление и долгий горизонт." },
+    { name: "XVIII. Луна", meaning: "Неопределённость, страхи, подсознательные сигналы." },
+    { name: "XIX. Солнце", meaning: "Ясность, признание, энергия и прямой результат." },
+    { name: "XX. Суд", meaning: "Итог периода, пробуждение и переход на новый уровень." },
+    { name: "XXI. Мир", meaning: "Завершение цикла, целостность и открытые границы." }
+  ];
+
+  const CHIPS = {
+    charts: ["Где мои деньги в карте?", "Мой главный тормоз по Сатурну", "Сильные стороны личности"],
+ synastry: ["В чём главная точка конфликта?", "Совместимость в быту и деньгах", "Перспектива пары"],
+    tarot: ["Как этот аркан работает сегодня?", "Главный совет аркана по ситуации", "Скрытый риск этого аркана"]
+  };
+
+  let state = {
+    mode: "charts",
+    charts: JSON.parse(localStorage.getItem(KEY_CHARTS) || "[]"),
+    activeId: localStorage.getItem(KEY_ACTIVE) || "",
+    dailyMsk: null,
+    syn1: "",
+    syn2: "",
+    tarot: ARCANA[0]
+  };
+
+  function persist() {
+    localStorage.setItem(KEY_CHARTS, JSON.stringify(state.charts));
+    localStorage.setItem(KEY_ACTIVE, state.activeId);
+  }
+
+  function currentChart() {
+    if (state.charts.length) {
+      return state.charts.find(c => c.id === state.activeId) || state.charts[0];
+    }
+    return state.dailyMsk;
+  }
+
+  // THEME
+  const dayBtn = document.getElementById("dayBtn");
+  const nightBtn = document.getElementById("nightBtn");
+  function applyTheme(mode) {
+    document.body.classList.toggle("light", mode === "day");
+    dayBtn.classList.toggle("active", mode === "day");
+    nightBtn.classList.toggle("active", mode === "night");
+    localStorage.setItem("astro_v3_theme", mode);
+    const ch = currentChart();
+    if (ch) drawWheel(ch);
+  }
+  dayBtn.onclick = () => applyTheme("day");
+  nightBtn.onclick = () => applyTheme("night");
+  if (localStorage.getItem("astro_v3_theme") === "day") applyTheme("day");
+
+  // DRAWER
+  const drawer = document.getElementById("drawer");
+  const backdrop = document.getElementById("backdrop");
+  document.getElementById("menuOpen").onclick = () => { drawer.classList.add("open"); backdrop.classList.add("open"); };
+  function hideMenu() { drawer.classList.remove("open"); backdrop.classList.remove("open"); }
+  document.getElementById("menuClose").onclick = hideMenu;
+  backdrop.onclick = hideMenu;
+
+  document.querySelectorAll(".menu-tab").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".menu-tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const t = btn.dataset.tab;
+      ["charts", "guide", "synastry", "tarot"].forEach(id => {
+        const el = document.getElementById("pane-" + id);
+        el.style.display = id === t ? (id === "guide" ? "flex" : "block") : "none";
+      });
+    };
+  });
+
+  document.getElementById("homeCreateBtn").onclick = () => {
+    drawer.classList.add("open");
+    backdrop.classList.add("open");
+    document.getElementById("fName").focus();
+  };
+
+  // ==================== SVG WHEEL ====================
+  const wheelBox = document.getElementById("wheelBox");
+  const qInput = document.getElementById("qInput");
+
+  document.getElementById("spinToggle").onclick = () => {
+    wheelBox.classList.toggle("paused");
+  };
+
+  function lonToDeg(lon, asc) {
+    return 180 - (((lon - asc) % 360 + 360) % 360);
+  }
+
+  function pt(cx, cy, r, deg) {
+    const rad = (deg * Math.PI) / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+
+  function sectorPath(cx, cy, rOut, rIn, a1, a2) {
+    const p1 = pt(cx, cy, rOut, a1);
+    const p2 = pt(cx, cy, rOut, a2);
+    const p3 = pt(cx, cy, rIn, a2);
+    const p4 = pt(cx, cy, rIn, a1);
+    return [
+      `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)}`,
+      `A ${rOut} ${rOut} 0 0 0 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`,
+      `L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)}`,
+      `A ${rIn} ${rIn} 0 0 1 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)}`,
+      "Z"
+    ].join(" ");
+  }
+
+  function buildStandardQuestionForPlanet(p) {
+    return `Что означает ${p.name} в знаке ${p.sign} (${p.house} дом) и что это даёт на практике?`;
+  }
+
+  function buildStandardQuestionForAspect(asp) {
+    if (asp.aspect === "Квадрат") {
+      return `Что означает квадрат ${asp.p1} и ${asp.p2} и что он даёт?`;
+    }
+    return `Что даёт аспект «${asp.aspect}» между ${asp.p1} и ${asp.p2}?`;
+  }
+
+  function drawWheel(chart) {
+    const isDay = document.body.classList.contains("light");
+    const cBg = isDay ? "#ffffff" : "#141720";
+    const cAlt = isDay ? "#edf0f6" : "#1d212e";
+    const cLine = isDay ? "#cfd5e3" : "#2e3446";
+    const cInk = isDay ? "#151821" : "#f0f2f8";
+    const cDim = isDay ? "#656d82" : "#8a92a6";
+    const cGold = isDay ? "#b88922" : "#dfb452";
+    const cSoft = isDay ? "#2976a8" : "#5ea3d0";
+    const cHard = isDay ? "#be3a3a" : "#d45d5d";
+
+    const cx = 200, cy = 200;
+    const rOut = 192, rZodIn = 160, rHouseIn = 136, rPl = 111, rAsp = 82;
+    const asc = chart.ascendant.longitude;
+    const mc = chart.mc.longitude;
+
+    let out = `<svg viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">`;
+    out += `<circle cx="${cx}" cy="${cy}" r="${rOut}" fill="${cBg}" stroke="${cLine}" stroke-width="1.4"/>`;
+
+    out += `<g class="zodiac-ring">`;
+    for (let i = 0; i < 12; i++) {
+      const a1 = lonToDeg(i * 30, asc);
+      const a2 = lonToDeg((i + 1) * 30, asc);
+      out += `<path d="${sectorPath(cx, cy, rOut, rZodIn, a1, a2)}" fill="${i % 2 === 0 ? cAlt : cBg}" stroke="${cLine}" stroke-width="1"/>`;
+      const mid = pt(cx, cy, (rOut + rZodIn) / 2, lonToDeg(i * 30 + 15, asc));
+      out += `<text x="${mid.x.toFixed(1)}" y="${mid.y.toFixed(1)}" fill="${cGold}" font-family="serif" font-size="15" font-weight="600" text-anchor="middle" dominant-baseline="central">${ZODIAC_GLYPHS[i]}</text>`;
+    }
+    out += `</g>`;
+
+    out += `<circle cx="${cx}" cy="${cy}" r="${rHouseIn}" fill="${cBg}" stroke="${cLine}" stroke-width="1"/>`;
+    out += `<circle cx="${cx}" cy="${cy}" r="${rAsp}" fill="${cAlt}" stroke="${cLine}" stroke-width="1"/>`;
+
+    for (let h = 0; h < 12; h++) {
+      const cusp = (asc + h * 30) % 360;
+      const ang = lonToDeg(cusp, asc);
+      const axis = h === 0 || h === 6;
+      const p1 = pt(cx, cy, rZodIn, ang);
+      const p2 = pt(cx, cy, axis ? rAsp - 6 : rAsp, ang);
+      out += `<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${axis ? cGold : cLine}" stroke-width="${axis ? 1.6 : 0.9}" stroke-dasharray="${axis ? "" : "2,2"}"/>`;
+      const hp = pt(cx, cy, (rZodIn + rHouseIn) / 2, lonToDeg(cusp + 15, asc));
+      out += `<text x="${hp.x.toFixed(1)}" y="${hp.y.toFixed(1)}" fill="${cDim}" font-size="9.5" font-weight="600" text-anchor="middle" dominant-baseline="central">${h + 1}</text>`;
+    }
+
+    const mcAng = lonToDeg(mc, asc);
+    const m1 = pt(cx, cy, rZodIn, mcAng);
+    const m2 = pt(cx, cy, rZodIn, mcAng + 180);
+    out += `<line x1="${m1.x.toFixed(1)}" y1="${m1.y.toFixed(1)}" x2="${m2.x.toFixed(1)}" y2="${m2.y.toFixed(1)}" stroke="${cGold}" stroke-width="1.1" opacity="0.65"/>`;
+
+    const ascPos = pt(cx, cy, rZodIn - 11, 173);
+    out += `<text x="${ascPos.x.toFixed(1)}" y="${ascPos.y.toFixed(1)}" fill="${cGold}" font-size="9" font-weight="800" text-anchor="middle">ASC</text>`;
+    const mcPos = pt(cx, cy, rZodIn - 11, mcAng - 7);
+    out += `<text x="${mcPos.x.toFixed(1)}" y="${mcPos.y.toFixed(1)}" fill="${cGold}" font-size="9" font-weight="800" text-anchor="middle">MC</text>`;
+
+    // Аспекты (кликабельные линии)
+    const pMap = {};
+    chart.planets.forEach(p => { pMap[p.name] = p; });
+
+    (chart.aspects || []).forEach((a, idx) => {
+      const p1 = pMap[a.p1], p2 = pMap[a.p2];
+      if (!p1 || !p2) return;
+      const a1 = pt(cx, cy, rAsp - 2, lonToDeg(p1.longitude, asc));
+      const a2 = pt(cx, cy, rAsp - 2, lonToDeg(p2.longitude, asc));
+      let stroke = cGold;
+      if (a.aspect === "Трин" || a.aspect === "Секстиль") stroke = cSoft;
+      if (a.aspect === "Квадрат" || a.aspect === "Оппозиция") stroke = cHard;
+      out += `<line class="svg-asp" data-aidx="${idx}" x1="${a1.x.toFixed(1)}" y1="${a1.y.toFixed(1)}" x2="${a2.x.toFixed(1)}" y2="${a2.y.toFixed(1)}" stroke="${stroke}" stroke-width="1.5" opacity="0.78" style="cursor:pointer;"/>`;
+    });
+
+    // Планеты с раздвижкой
+    const sorted = [...chart.planets].sort((a, b) => a.longitude - b.longitude);
+    const angles = sorted.map(p => lonToDeg(p.longitude, asc));
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < sorted.length; i++) {
+        const nxt = (i + 1) % sorted.length;
+        let diff = angles[i] - angles[nxt];
+        if (diff < -180) diff += 360;
+        if (diff > 180) diff -= 360;
+        if (Math.abs(diff) < 12) {
+          angles[i] += 3.8;
+          angles[nxt] -= 3.8;
+        }
+      }
+    }
+
+    sorted.forEach((p, idx) => {
+      const realA = lonToDeg(p.longitude, asc);
+      const dispA = angles[idx];
+      const t1 = pt(cx, cy, rHouseIn, realA);
+      const t2 = pt(cx, cy, rHouseIn - 6, realA);
+      out += `<line x1="${t1.x.toFixed(1)}" y1="${t1.y.toFixed(1)}" x2="${t2.x.toFixed(1)}" y2="${t2.y.toFixed(1)}" stroke="${cGold}" stroke-width="1.5"/>`;
+
+      const pos = pt(cx, cy, rPl, dispA);
+      out += `<g class="svg-pl" data-pname="${p.name}" style="cursor:pointer;">`;
+      out += `<circle cx="${pos.x.toFixed(1)}" cy="${pos.y.toFixed(1)}" r="12" fill="${cBg}" stroke="${cLine}" stroke-width="1.2"/>`;
+      out += `<text x="${pos.x.toFixed(1)}" y="${pos.y.toFixed(1)}" fill="${cInk}" font-family="serif" font-size="13.5" font-weight="700" text-anchor="middle" dominant-baseline="central">${PLANET_GLYPHS[p.name] || p.name[0]}</text>`;
+      out += `</g>`;
+    });
+
+    out += `</svg>`;
+    wheelBox.innerHTML = out;
+
+    // Кнопки аспектов под кругом (квадратуры, трины и др.)
+    const pillsWrap = document.getElementById("aspectPills");
+    pillsWrap.innerHTML = "";
+    const aspects = chart.aspects || [];
+    if (!aspects.length) {
+      pillsWrap.innerHTML = `<span style="font-size:11.5px;color:var(--muted);">Мажорных аспектов нет</span>`;
+    } else {
+      aspects.forEach(a => {
+        const b = document.createElement("button");
+        const isHard = a.aspect === "Квадрат" || a.aspect === "Оппозиция";
+        const isSoft = a.aspect === "Трин" || a.aspect === "Секстиль";
+        b.className = "asp-pill" + (isHard ? " hard" : isSoft ? " soft" : "");
+        b.textContent = `${a.p1} · ${a.aspect} · ${a.p2}`;
+        b.onclick = () => pickAspect(a);
+        pillsWrap.appendChild(b);
+      });
+    }
+
+    wheelBox.querySelectorAll(".svg-pl").forEach(g => {
+      g.onclick = () => {
+        const p = chart.planets.find(x => x.name === g.dataset.pname);
+        if (p) pickPlanet(p);
+      };
+    });
+
+    wheelBox.querySelectorAll(".svg-asp").forEach(ln => {
+      ln.onclick = () => {
+        const a = aspects[Number(ln.dataset.aidx)];
+        if (a) pickAspect(a);
+      };
+    });
+
+    if (chart.planets[0]) {
+      const p0 = chart.planets[0];
+      document.getElementById("selLabel").textContent = `${p0.name} · ${p0.formatted}`;
+      document.getElementById("selHint").textContent = `${p0.house} дом`;
+    }
+  }
+
+  function pickPlanet(p) {
+    document.getElementById("selLabel").textContent = `${p.name} · ${p.formatted}`;
+    document.getElementById("selHint").textContent = `${p.house} дом`;
+    qInput.value = buildStandardQuestionForPlanet(p).slice(0, 220);
+    qInput.focus();
+  }
+
+  function pickAspect(a) {
+    document.getElementById("selLabel").textContent = `${a.aspect}: ${a.p1} — ${a.p2}`;
+    document.getElementById("selHint").textContent = `орб ${a.orb}°`;
+    qInput.value = buildStandardQuestionForAspect(a).slice(0, 220);
+    qInput.focus();
+  }
+
+  // ==================== CHARTS, SYNASTRY, TAROT ====================
+  async function apiChart(body) {
+    const r = await fetch("/.netlify/functions/chart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!r.ok) throw new Error("Сбой расчёта");
+    const d = await r.json();
+    return d.chart;
+  }
+
+  function renderLists() {
+    const box = document.getElementById("savedContainer");
+    const s1 = document.getElementById("sCard1");
+    const s2 = document.getElementById("sCard2");
+    const tc = document.getElementById("tCard");
+    box.innerHTML = "";
+    [s1, s2, tc].forEach(s => { s.innerHTML = ""; });
+
+    if (!state.charts.length) {
+      box.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:6px 0;">Сохранённых карт пока нет. На главной крутится карта сегодняшнего дня по Москве.</div>`;
+    }
+
+    state.charts.forEach((c, i) => {
+      const active = c.id === state.activeId;
+      const row = document.createElement("div");
+      row.className = "saved-row" + (active ? " active" : "");
+      row.innerHTML = `
+        <div style="min-width:0;">
+          <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(c.name)}</div>
+          <div style="font-size:11px;color:var(--muted);">${esc(c.input.date)} · ${esc(c.input.city)}</div>
+        </div>
+        <div style="display:flex;gap:5px;">
+          <button class="mini-act" data-open="${c.id}">${active ? "На главной" : "Открыть"}</button>
+          <button class="mini-act" data-rm="${c.id}">✕</button>
+        </div>
+      `;
+      box.appendChild(row);
+
+      [s1, s2, tc].forEach((sel, idx) => {
+        const opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = `${c.name} (${c.input.date})`;
+        if (sel === s2 && i === 1) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    });
+
+    box.querySelectorAll("[data-open]").forEach(b => {
+      b.onclick = () => {
+        state.activeId = b.dataset.open;
+        state.mode = "charts";
+        persist();
+        renderLists();
+        refreshHeaderAndWheel();
+        hideMenu();
+      };
+    });
+
+    box.querySelectorAll("[data-rm]").forEach(b => {
+      b.onclick = () => {
+        state.charts = state.charts.filter(x => x.id !== b.dataset.rm);
+        if (state.activeId === b.dataset.rm) state.activeId = state.charts[0]?.id || "";
+        persist();
+        renderLists();
+        refreshHeaderAndWheel();
+      };
+    });
+  }
+
+  document.getElementById("saveChartBtn").onclick = async () => {
+    const btn = document.getElementById("saveChartBtn");
+    const name = document.getElementById("fName").value.trim() || (tgUser?.first_name || "Моя карта");
+    const date = document.getElementById("fDate").value || "1995-05-15";
+    const time = document.getElementById("fTime").value || "12:00";
+    const city = document.getElementById("fCity").value.trim() || "Москва";
+
+    btn.disabled = true;
+    btn.textContent = "Считаю...";
+    try {
+      const ch = await apiChart({ name, date, time, city });
+      ch.id = "ch_" + Date.now();
+      state.charts.unshift(ch);
+      state.activeId = ch.id;
+      state.mode = "charts";
+      persist();
+      renderLists();
+      refreshHeaderAndWheel();
+      hideMenu();
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Рассчитать и сохранить";
+    }
+  };
+
+  document.getElementById("runSynastryBtn").onclick = () => {
+    state.syn1 = document.getElementById("sCard1").value;
+    state.syn2 = document.getElementById("sCard2").value;
+    state.mode = "synastry";
+    refreshHeaderAndWheel();
+    hideMenu();
+  };
+
+  document.getElementById("openTarotModeBtn").onclick = () => {
+    if (document.getElementById("tCard").value) state.activeId = document.getElementById("tCard").value;
+    state.mode = "tarot";
+    persist();
+    refreshHeaderAndWheel();
+    hideMenu();
+  };
+
+  document.getElementById("drawTarotBtn").onclick = () => {
+    const pick = ARCANA[Math.floor(Math.random() * ARCANA.length)];
+    state.tarot = pick;
+    document.getElementById("tarotName").textContent = pick.name;
+    document.getElementById("tarotDesc").textContent = pick.meaning;
+    qInput.value = `Что означает аркан «${pick.name}» для моей текущей ситуации и действий?`.slice(0, 220);
+    qInput.focus();
+  };
+
+  function refreshHeaderAndWheel() {
+    const ch = currentChart();
+    const hasPersonal = state.charts.length > 0;
+    const tBox = document.getElementById("tarotCardBox");
+    const createBtn = document.getElementById("homeCreateBtn");
+
+    tBox.classList.toggle("show", state.mode === "tarot");
+    createBtn.style.display = hasPersonal ? "none" : "block";
+
+    const title = document.getElementById("topTitle");
+    const sub = document.getElementById("topSub");
+
+    if (state.mode === "synastry") {
+      title.textContent = "Синастрия";
+      const a = state.charts.find(x => x.id === state.syn1) || ch;
+      const b = state.charts.find(x => x.id === state.syn2) || state.charts[1] || ch;
+      sub.textContent = a && b ? `${a.name} + ${b.name}` : "Выбери две карты";
+    } else if (state.mode === "tarot") {
+      title.textContent = "Аркан Таро";
+      sub.textContent = `${state.tarot.name}${ch ? " · " + ch.name : ""}`;
+    } else {
+      title.textContent = "Наталка";
+      sub.textContent = ch ? `${ch.name} · ${ch.input.date.split("-").reverse().join(".")}` : "Загрузка...";
+    }
+
+    if (ch) {
+      document.getElementById("wName").textContent = hasPersonal
+        ? `${ch.name} · ${ch.input.city}`
+        : `Карта дня · Москва (${ch.input.date.split("-").reverse().join(".")})`;
+      document.getElementById("wMeta").textContent =
+        `ASC ${ch.ascendant.formatted} · MC ${ch.mc.formatted}`;
+      document.getElementById("wBadge").textContent = hasPersonal ? "Личная карта" : "Сегодня · МСК";
+      drawWheel(ch);
+    }
+
+    const chipRow = document.getElementById("chips");
+    chipRow.innerHTML = "";
+    (CHIPS[state.mode] || CHIPS.charts).forEach(txt => {
+      const btn = document.createElement("button");
+      btn.className = "chip";
+      btn.textContent = txt;
+      btn.onclick = () => sendChat(txt);
+      chipRow.appendChild(btn);
+    });
+  }
+
+  // ==================== CHAT ====================
+  const feed = document.getElementById("feed");
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  }
+
+  function addUserBubble(txt) {
+    const d = document.createElement("div");
+    d.className = "msg-user";
+    d.textContent = txt;
+    feed.appendChild(d);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function addAiBubble(txt, ctx) {
+    const r = document.createElement("div");
+    r.className = "msg-ai-row";
+    r.innerHTML = `
+      <div class="msg-avatar">☉\uFE0E</div>
+      <div class="msg-ai">${esc(txt)}<div class="msg-ctx">Контекст: ${esc(ctx)}</div></div>
+    `;
+    feed.appendChild(r);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  document.getElementById("clearBtn").onclick = () => {
+    feed.querySelectorAll(".msg-user, .msg-ai-row").forEach(n => n.remove());
+  };
+
+  async function sendChat(forcedText) {
+    const text = (forcedText || qInput.value).trim();
+    if (!text) return;
+    if (!forcedText) qInput.value = "";
+
+    const ch = currentChart();
+    if (!ch) return;
+
+    addUserBubble(text);
+
+    let payloadChart = ch;
+    let ctxText = `${ch.name} · ${ch.input.date.split("-").reverse().join(".")} (${ch.input.city})`;
+
+    if (state.mode === "synastry") {
+      const a = state.charts.find(x => x.id === state.syn1) || ch;
+      const b = state.charts.find(x => x.id === state.syn2) || state.charts[1] || ch;
+      payloadChart = { person1: a, person2: b };
+      ctxText = `Синастрия: ${a.name} + ${b.name}`;
+    } else if (state.mode === "tarot") {
+      payloadChart = { chart: ch, tarotCard: state.tarot };
+      ctxText = `Аркан Таро (${state.tarot.name}) · ${ch.name}`;
+    }
+
+    try {
+      const res = await fetch("/.netlify/functions/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: text,
+          mode: state.mode,
+          chartData: payloadChart
+        })
+      });
+      const data = await res.json();
+      addAiBubble(data.reply || "Нет ответа.", ctxText);
+    } catch (e) {
+      addAiBubble("Нет связи с сервером.", ctxText);
+    }
+  }
+
+  document.getElementById("sendBtn").onclick = () => sendChat();
+  qInput.addEventListener("keydown", e => { if (e.key === "Enter") sendChat(); });
+
+  // INIT: сегодняшние эфемериды по Москве (UTC+3), если у TG ID нет сохранённой карты
+  (async function boot() {
+    if (!state.charts.length) {
+      const now = new Date();
+      const msk = new Date(now.getTime() + (now.getTimezoneOffset() + 180) * 60000);
+      const y = msk.getFullYear();
+      const m = String(msk.getMonth() + 1).padStart(2, "0");
+      const d = String(msk.getDate()).padStart(2, "0");
+      const hh = String(msk.getHours()).padStart(2, "0");
+      const mm = String(msk.getMinutes()).padStart(2, "0");
+
+      try {
+        state.dailyMsk = await apiChart({
+          name: "Карта дня",
+          date: `${y}-${m}-${d}`,
+          time: `${hh}:${mm}`,
+          city: "Москва"
+        });
+      } catch (e) {}
+    }
+    renderLists();
+    refreshHeaderAndWheel();
+  })();
+</script>
+</body>
+</html>
