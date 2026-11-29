@@ -1,0 +1,2821 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Astro AI — Telegram Mini App</title>
+
+  <!-- Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* =====================================================================
+       1. ДИЗАЙН-ТОКЕНЫ И ЦВЕТОВЫЕ СХЕМЫ (ТЁМНАЯ ПО УМОЛЧАНИЮ / СВЕТЛАЯ)
+       ===================================================================== */
+    :root,
+    html[data-theme="dark"] {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+      --bg-app: #0D0E12;
+      --bg-surface: #161821;
+      --bg-surface-elevated: #1E212D;
+      --bg-header: rgba(13, 14, 18, 0.92);
+      --bg-input: #161821;
+      --bg-input-focus: #1F222E;
+      --bg-ai-bubble: #161821;
+      --bg-user-bubble: #F3F4F6;
+      --text-user-bubble: #0D0E12;
+
+      --text-primary: #F5F6F8;
+      --text-secondary: #9CA3AF;
+      --text-muted: #6B7280;
+
+      --border-subtle: #242834;
+      --border-strong: #343949;
+
+      --accent-gold: #D4AF6A;
+      --accent-gold-soft: rgba(212, 175, 106, 0.16);
+
+      --pill-bg: #161821;
+      --pill-active-bg: #262A36;
+      --input-gradient: linear-gradient(to top, #0D0E12 76%, rgba(13, 14, 18, 0) 100%);
+      --drawer-shadow: 16px 0 48px rgba(0, 0, 0, 0.72);
+    }
+
+    html[data-theme="light"] {
+      --bg-app: #FFFFFF;
+      --bg-surface: #F5F6F8;
+      --bg-surface-elevated: #ECEEF2;
+      --bg-header: rgba(255, 255, 255, 0.94);
+      --bg-input: #F3F5F8;
+      --bg-input-focus: #FFFFFF;
+      --bg-ai-bubble: #F5F6F8;
+      --bg-user-bubble: #111111;
+      --text-user-bubble: #FFFFFF;
+
+      --text-primary: #111111;
+      --text-secondary: #5E636E;
+      --text-muted: #8C929D;
+
+      --border-subtle: #E6E8EE;
+      --border-strong: #D2D7E0;
+
+      --accent-gold: #B08D57;
+      --accent-gold-soft: rgba(176, 141, 87, 0.14);
+
+      --pill-bg: #F1F3F6;
+      --pill-active-bg: #FFFFFF;
+      --input-gradient: linear-gradient(to top, #FFFFFF 76%, rgba(255, 255, 255, 0) 100%);
+      --drawer-shadow: 12px 0 40px rgba(0, 0, 0, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overscroll-behavior: none;
+      overflow: hidden;
+      height: 100dvh;
+      width: 100%;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* =====================================================================
+       2. ЖЁСТКАЯ ИЗОЛЯЦИЯ БУРГЕР-МЕНЮ И МОДАЛЬНЫХ ОКОН ПРИ СТАРТЕ
+       ===================================================================== */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      z-index: 90;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 86%;
+      max-width: 345px;
+      background-color: var(--bg-app);
+      border-right: 1px solid var(--border-subtle);
+      box-shadow: var(--drawer-shadow);
+      transform: translateX(-105%) !important;
+      visibility: hidden;
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .drawer.open {
+      transform: translateX(0) !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+    }
+
+    .edu-overlay {
+      position: fixed;
+      inset: 0;
+      background-color: var(--bg-app);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(14px);
+      transition: opacity 0.24s ease, transform 0.24s ease, visibility 0.24s;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .edu-overlay.open {
+      opacity: 1 !important;
+      visibility: visible !important;
+      pointer-events: auto !important;
+      transform: translateY(0) !important;
+    }
+
+    /* =====================================================================
+       3. АНИМАЦИИ АСТРОЛЯБИИ, ОРБИТ И СООБЩЕНИЙ
+       ===================================================================== */
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes spinReverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    .astrolabe-outer {
+      transform-origin: 60px 60px;
+      animation: spinSlow 44s linear infinite;
+    }
+    .astrolabe-inner {
+      transform-origin: 60px 60px;
+      animation: spinReverse 28s linear infinite;
+    }
+    .astrolabe-boost .astrolabe-outer {
+      animation-duration: 6s;
+    }
+    .astrolabe-boost .astrolabe-inner {
+      animation-duration: 4s;
+    }
+
+    @keyframes eduOrbitCw {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes eduOrbitCcw {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+    @keyframes eduPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .edu-orbit-cw {
+      transform-origin: 90px 90px;
+      animation: eduOrbitCw 26s linear infinite;
+    }
+    .edu-orbit-ccw {
+      transform-origin: 90px 90px;
+      animation: eduOrbitCcw 17s linear infinite;
+    }
+    .edu-core-pulse {
+      transform-origin: 90px 90px;
+      animation: eduPulse 3.8s ease-in-out infinite;
+    }
+
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes typingBounce {
+      0%, 80%, 100% { transform: scale(0.7); opacity: 0.35; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+    .typing-dot {
+      animation: typingBounce 1.2s infinite ease-in-out both;
+    }
+    .typing-dot:nth-child(1) { animation-delay: -0.24s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.12s; }
+    .typing-dot:nth-child(3) { animation-delay: 0s; }
+
+    .input-flash {
+      box-shadow: 0 0 0 2.5px var(--accent-gold-soft);
+      background-color: var(--bg-input-focus) !important;
+      border-color: var(--accent-gold) !important;
+    }
+  </style>
+</head>
+<body class="flex justify-center">
+
+  <!-- Мобильный контейнер приложения -->
+  <div
+    id="app-shell"
+    class="relative w-full max-w-[430px] h-[100dvh] flex flex-col overflow-hidden"
+    style="background-color: var(--bg-app); border-left: 1px solid var(--border-subtle); border-right: 1px solid var(--border-subtle);"
+  >
+
+    <!-- ===================================================================
+         1. СОЛИДНАЯ ВЕРХНЯЯ ШАПКА (TELEGRAM MINI APP SAFE-AREA)
+         =================================================================== -->
+    <header
+      class="shrink-0 backdrop-blur-md z-20 px-4"
+      style="padding-top: var(--safe-top); background-color: var(--bg-header); border-bottom: 1px solid var(--border-subtle);"
+    >
+      <div class="h-[66px] flex items-center justify-between gap-2">
+        <!-- Бургер-меню слева -->
+        <button
+          id="open-drawer-btn"
+          type="button"
+          aria-label="Открыть меню"
+          class="w-11 h-11 -ml-1.5 rounded-2xl flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+          style="color: var(--text-primary);"
+        >
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="15" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
+        </button>
+
+        <!-- Активный раздел и профиль по центру -->
+        <div class="flex flex-col items-center justify-center min-w-0 flex-1 px-1">
+          <span
+            id="header-title"
+            class="text-[15.5px] font-semibold tracking-[-0.015em] truncate"
+            style="color: var(--text-primary);"
+          >
+            Наталка
+          </span>
+          <span
+            id="header-subtitle"
+            class="text-[11.5px] font-medium leading-tight mt-0.5 truncate max-w-[185px]"
+            style="color: var(--text-muted);"
+          >
+            Моя карта · 15.05.1995
+          </span>
+        </div>
+
+        <!-- Переключатель темы справа: Астрологические Солнце (☉) и Луна (☽) -->
+        <div
+          role="group"
+          aria-label="Переключатель темы"
+          class="flex items-center p-1 rounded-full shrink-0"
+          style="background-color: var(--pill-bg); border: 1px solid var(--border-subtle);"
+        >
+          <!-- Символ Солнца (круг с точкой) -> Светлая тема -->
+          <button
+            id="theme-light-btn"
+            type="button"
+            aria-label="Светлая тема"
+            title="Светлая тема"
+            class="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.2" stroke="currentColor" stroke-width="1.9" />
+              <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+            </svg>
+          </button>
+
+          <!-- Символ Луны (серп) -> Тёмная тема -->
+          <button
+            id="theme-dark-btn"
+            type="button"
+            aria-label="Тёмная тема"
+            title="Тёмная тема"
+            class="w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 cursor-pointer"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M15.5 3.8A8.6 8.6 0 1 0 20.2 17.5A7.1 7.1 0 0 1 15.5 3.8Z"
+                stroke="currentColor"
+                stroke-width="1.9"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Пилюля сброса диалога («Новый диалог»), появляется при открытом чате -->
+    <div id="reset-bar" class="hidden justify-center pt-2.5 pb-0.5 px-4 z-10 shrink-0">
+      <button
+        id="reset-chat-btn"
+        type="button"
+        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-medium active:scale-95 transition-all cursor-pointer"
+        style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-secondary);"
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1 4 1 10 7 10" />
+          <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+        </svg>
+        <span>Новый диалог</span>
+      </button>
+    </div>
+
+    <!-- ===================================================================
+         2. ОСНОВНАЯ ОБЛАСТЬ (ГЛАВНЫЙ ЭКРАН GEMINI-STYLE ИЛИ ЛЕНТА ЧАТА)
+         =================================================================== -->
+    <main id="main-scroll" class="flex-1 overflow-y-auto no-scrollbar px-5 pt-3 pb-36 scroll-smooth">
+
+      <!-- ПРИВЕТСТВЕННЫЙ ЭКРАН «С ЧЕГО НАЧНЁМ?» -->
+      <section id="welcome-view" class="min-h-full flex flex-col justify-center py-3">
+
+        <!-- Астролябия + активный профиль + заголовок -->
+        <div class="flex flex-col items-center text-center mb-5">
+          <button
+            id="astrolabe-trigger"
+            type="button"
+            aria-label="Астролябия"
+            class="w-[72px] h-[72px] mb-3.5 flex items-center justify-center rounded-full active:scale-95 transition-transform cursor-pointer"
+          >
+            <svg viewBox="0 0 120 120" class="w-full h-full overflow-visible" aria-hidden="true">
+              <g class="astrolabe-outer">
+                <circle cx="60" cy="60" r="53" fill="none" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.22" />
+                <circle cx="60" cy="60" r="44" fill="none" stroke="var(--accent-gold)" stroke-width="1" stroke-dasharray="3 5" stroke-opacity="0.85" />
+                <circle cx="60" cy="7" r="2.6" fill="var(--accent-gold)" />
+                <circle cx="113" cy="60" r="2" fill="currentColor" fill-opacity="0.6" />
+                <circle cx="60" cy="113" r="1.8" fill="var(--accent-gold)" fill-opacity="0.75" />
+              </g>
+              <g class="astrolabe-inner">
+                <polygon points="60,21 93.8,79.5 26.2,79.5" fill="none" stroke="var(--accent-gold)" stroke-width="0.9" stroke-opacity="0.55" />
+                <polygon points="60,99 93.8,40.5 26.2,40.5" fill="none" stroke="currentColor" stroke-width="0.7" stroke-opacity="0.2" />
+                <circle cx="60" cy="60" r="27" fill="none" stroke="currentColor" stroke-width="0.8" stroke-opacity="0.22" />
+                <circle cx="33" cy="60" r="2.4" fill="currentColor" />
+              </g>
+              <path d="M60 47 L61.7 58.3 L73 60 L61.7 61.7 L60 73 L58.3 61.7 L47 60 L58.3 58.3 Z" fill="currentColor" />
+              <circle cx="60" cy="60" r="2.3" fill="var(--bg-app)" stroke="var(--accent-gold)" stroke-width="1" />
+            </svg>
+          </button>
+
+          <!-- Плашка активного профиля / режима -->
+          <div
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11.5px] font-medium mb-3"
+            style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-secondary);"
+          >
+            <span id="engine-status-dot" class="w-1.5 h-1.5 rounded-full" style="background-color: var(--accent-gold);"></span>
+            <span id="mode-badge-text">Наталка · Моя карта</span>
+          </div>
+
+          <h1
+            class="text-[28px] leading-[1.15] font-semibold tracking-[-0.03em]"
+            style="color: var(--text-primary);"
+          >
+            С чего начнём?
+          </h1>
+          <p
+            class="mt-2 text-[13.5px] leading-[1.45] max-w-[305px]"
+            style="color: var(--text-secondary);"
+          >
+            Выбери готовый разбор или задай базовый вопрос по рассчитанной карте
+          </p>
+        </div>
+
+        <!-- Контекстная карточка выбранного профиля + ключевые планеты -->
+        <div
+          id="mode-info-card"
+          class="mb-5 p-3.5 rounded-2xl animate-fade-up"
+          style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+        >
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div id="mode-info-title" class="text-[13px] font-semibold truncate" style="color: var(--text-primary);">Моя карта</div>
+              <div id="mode-info-desc" class="text-[11.5px] mt-0.5 truncate" style="color: var(--text-secondary);">15.05.1995 · 14:30 · Москва</div>
+            </div>
+            <span
+              id="mode-info-pill"
+              class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium"
+              style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--accent-gold);"
+            >
+              Наталка
+            </span>
+          </div>
+
+          <!-- Компактная строка рассчитанных планет (подгружается из chart.js) -->
+          <div
+            id="mode-planets-strip"
+            class="mt-2.5 pt-2.5 flex flex-wrap gap-1.5 text-[11px]"
+            style="border-top: 1px solid var(--border-subtle); color: var(--text-secondary);"
+          ></div>
+        </div>
+
+        <!-- 7 ЦВЕТНЫХ ГОТОВЫХ ЧИПСОВ-ПОДСКАЗОК -->
+        <div id="chips-container" class="flex flex-wrap justify-center gap-2"></div>
+      </section>
+
+      <!-- ЛЕНТА ЧАТА (СКРЫТА ДО ПЕРВОГО ВОПРОСА) -->
+      <section id="chat-view" class="hidden flex-col gap-4 pb-4">
+        <div id="chat-messages" class="flex flex-col gap-4"></div>
+      </section>
+    </main>
+
+    <!-- ===================================================================
+         3. НИЖНЯЯ ЗАКРЕПЛЁННАЯ ПАНЕЛЬ ВВОДА (GEMINI PILL + AUTO-TEXTAREA)
+         =================================================================== -->
+    <div
+      class="absolute bottom-0 left-0 right-0 z-20 pointer-events-none"
+      style="background: var(--input-gradient);"
+    >
+      <form
+        id="chat-form"
+        class="pointer-events-auto px-4 pt-5"
+        style="padding-bottom: calc(14px + var(--safe-bottom));"
+        autocomplete="off"
+      >
+        <div
+          id="input-pill"
+          class="flex items-end gap-2 rounded-[26px] pl-4 pr-1.5 py-1.5 transition-all duration-200"
+          style="background-color: var(--bg-input); border: 1px solid var(--border-subtle);"
+        >
+          <textarea
+            id="chat-input"
+            rows="1"
+            maxlength="220"
+            placeholder="Базовый вопрос по карте (до 220 симв.)..."
+            class="flex-1 bg-transparent text-[15px] leading-[1.4] focus:outline-none py-2 min-w-0 resize-none max-h-[120px] no-scrollbar"
+            style="color: var(--text-primary);"
+          ></textarea>
+          <button
+            id="send-btn"
+            type="submit"
+            aria-label="Отправить"
+            class="w-10 h-10 mb-0.5 rounded-full shrink-0 flex items-center justify-center active:scale-90 transition-all cursor-pointer disabled:opacity-40"
+            style="background-color: var(--bg-user-bubble); color: var(--text-user-bubble);"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="19" x2="12" y2="5" />
+              <polyline points="5 12 12 5 19 12" />
+            </svg>
+          </button>
+        </div>
+      </form>
+    </div>
+
+  </div>
+
+  <!-- =====================================================================
+       4. ОВЕРЛЕЙ И ВЫДВИЖНОЕ БУРГЕР-МЕНЮ (ГАРАНТИРОВАННО ЗАКРЫТО ПРИ СТАРТЕ)
+       ===================================================================== -->
+  <div
+    id="drawer-backdrop"
+    class="drawer-backdrop"
+    style="opacity: 0; visibility: hidden; pointer-events: none;"
+    aria-hidden="true"
+  ></div>
+
+  <aside
+    id="drawer-panel"
+    class="drawer"
+    style="transform: translateX(-105%); visibility: hidden; pointer-events: none;"
+    aria-label="Навигация"
+  >
+    <!-- Шапка бургер-меню -->
+    <div
+      class="px-4 flex items-center justify-between shrink-0"
+      style="padding-top: calc(14px + var(--safe-top)); padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle);"
+    >
+      <div class="flex items-center gap-2.5">
+        <span
+          class="w-7 h-7 rounded-xl flex items-center justify-center text-[13px] font-bold"
+          style="background-color: var(--accent-gold-soft); color: var(--accent-gold);"
+        >✦</span>
+        <span class="text-[15px] font-semibold tracking-tight" style="color: var(--text-primary);">Astro AI</span>
+      </div>
+      <button
+        id="close-drawer-btn"
+        type="button"
+        aria-label="Закрыть меню"
+        class="w-9 h-9 rounded-xl flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
+        style="background-color: var(--bg-surface); color: var(--text-secondary);"
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Прокручиваемое содержимое меню -->
+    <nav class="flex-1 overflow-y-auto no-scrollbar px-3.5 py-4 space-y-5">
+
+      <!-- БЛОК 1: ОБУЧЕНИЕ (3 КУРСА-СЛАЙДШОУ, ТОЛЬКО ВРЕМЯ ИЗУЧЕНИЯ) -->
+      <div class="space-y-2">
+        <div class="px-2 flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-[0.06em]" style="color: var(--text-muted);">
+            Обучение
+          </span>
+          <span class="text-[11px]" style="color: var(--text-muted);">3 курса</span>
+        </div>
+
+        <button
+          type="button"
+          data-edu-course="essence"
+          class="edu-course-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-left active:scale-[0.99] transition-all cursor-pointer"
+          style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <span
+              class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center text-[12px] font-bold"
+              style="background-color: rgba(52, 211, 153, 0.14); border: 1px solid rgba(52, 211, 153, 0.3); color: #34D399;"
+            >01</span>
+            <div class="min-w-0">
+              <div class="text-[13px] font-semibold leading-tight truncate" style="color: var(--text-primary);">Общая теория: Механика</div>
+              <div class="text-[11px] mt-0.5 truncate" style="color: var(--text-secondary);">Время изучения: 2 мин 10 сек</div>
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-edu-course="planets"
+          class="edu-course-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-left active:scale-[0.99] transition-all cursor-pointer"
+          style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <span
+              class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center text-[12px] font-bold"
+              style="background-color: var(--accent-gold-soft); border: 1px solid rgba(212, 175, 106, 0.32); color: var(--accent-gold);"
+            >02</span>
+            <div class="min-w-0">
+              <div class="text-[13px] font-semibold leading-tight truncate" style="color: var(--text-primary);">Планеты</div>
+              <div class="text-[11px] mt-0.5 truncate" style="color: var(--text-secondary);">Время изучения: 2 мин 30 сек</div>
+            </div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          data-edu-course="zodiacs"
+          class="edu-course-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-left active:scale-[0.99] transition-all cursor-pointer"
+          style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+        >
+          <div class="flex items-center gap-3 min-w-0">
+            <span
+              class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center text-[12px] font-bold"
+              style="background-color: rgba(167, 139, 250, 0.14); border: 1px solid rgba(167, 139, 250, 0.3); color: #A78BFA;"
+            >03</span>
+            <div class="min-w-0">
+              <div class="text-[13px] font-semibold leading-tight truncate" style="color: var(--text-primary);">Знаки Зодиака</div>
+              <div class="text-[11px] mt-0.5 truncate" style="color: var(--text-secondary);">Время изучения: 3 мин 00 сек</div>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <div class="h-px" style="background-color: var(--border-subtle);"></div>
+
+      <!-- БЛОК 2: НАТАЛКА + СВОДКА РАССЧИТАННОЙ КАРТЫ -->
+      <div>
+        <button
+          type="button"
+          data-section="natal"
+          class="menu-section-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-left transition-colors cursor-pointer"
+        >
+          <div class="flex items-center gap-3">
+            <span
+              class="w-8 h-8 rounded-xl flex items-center justify-center"
+              style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--accent-gold);"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="3" />
+                <line x1="12" y1="3" x2="12" y2="6" />
+              </svg>
+            </span>
+            <div>
+              <div class="text-[14px] font-semibold leading-tight" style="color: var(--text-primary);">Наталка</div>
+              <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">Карты и расчёт планет</div>
+            </div>
+          </div>
+          <span class="section-dot w-2 h-2 rounded-full" style="background-color: var(--accent-gold);"></span>
+        </button>
+
+        <div class="mt-2 pl-2 pr-1">
+          <div class="flex items-center justify-between px-2 mb-1.5">
+            <span class="text-[10.5px] font-semibold uppercase tracking-[0.06em]" style="color: var(--text-muted);">Сохранённые карты</span>
+            <span id="saved-count" class="text-[11px]" style="color: var(--text-muted);">2</span>
+          </div>
+
+          <div id="saved-charts-list" class="space-y-1.5"></div>
+
+          <!-- Компактный вывод рассчитанных планет активной карты внутри меню -->
+          <div
+            id="drawer-chart-readout"
+            class="mt-2 p-2.5 rounded-xl text-[11px] space-y-1"
+            style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+          >
+            <div class="flex items-center justify-between">
+              <span class="font-semibold" style="color: var(--accent-gold);">Положения активной карты</span>
+              <button
+                id="recalc-active-chart-btn"
+                type="button"
+                class="text-[10.5px] underline cursor-pointer"
+                style="color: var(--text-secondary);"
+              >Обновить</button>
+            </div>
+            <div id="drawer-chart-placements" class="grid grid-cols-2 gap-x-2 gap-y-1 pt-1" style="color: var(--text-secondary);"></div>
+          </div>
+
+          <button
+            id="toggle-add-chart-btn"
+            type="button"
+            class="mt-2 w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-[12px] font-medium active:scale-[0.99] transition-all cursor-pointer"
+            style="border: 1px dashed var(--border-strong); color: var(--text-secondary);"
+          >
+            <span>+ Добавить карту</span>
+          </button>
+
+          <!-- Форма добавления карты (скрыта по умолчанию) -->
+          <form
+            id="add-chart-form"
+            class="hidden mt-2.5 p-3 rounded-2xl space-y-2 animate-fade-up"
+            style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+          >
+            <div class="text-[12px] font-semibold" style="color: var(--text-primary);">Новая натальная карта</div>
+            <input
+              id="new-chart-name"
+              type="text"
+              placeholder="Имя (например, Алексей)"
+              maxlength="24"
+              required
+              class="w-full px-3 py-2 rounded-xl text-[12.5px] focus:outline-none"
+              style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+            />
+            <div class="grid grid-cols-2 gap-1.5">
+              <input
+                id="new-chart-date"
+                type="date"
+                required
+                class="w-full px-2.5 py-2 rounded-xl text-[12px] focus:outline-none"
+                style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+              />
+              <input
+                id="new-chart-time"
+                type="time"
+                value="12:00"
+                required
+                class="w-full px-2.5 py-2 rounded-xl text-[12px] focus:outline-none"
+                style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+              />
+            </div>
+            <input
+              id="new-chart-city"
+              type="text"
+              placeholder="Город рождения (Москва)"
+              maxlength="32"
+              required
+              class="w-full px-3 py-2 rounded-xl text-[12.5px] focus:outline-none"
+              style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+            />
+            <div class="flex items-center gap-2 pt-0.5">
+              <button
+                id="save-chart-submit-btn"
+                type="submit"
+                class="flex-1 py-2 rounded-xl text-[12px] font-semibold active:scale-95 transition-all cursor-pointer"
+                style="background-color: var(--bg-user-bubble); color: var(--text-user-bubble);"
+              >Рассчитать и сохранить</button>
+              <button
+                id="cancel-add-chart-btn"
+                type="button"
+                class="px-3 py-2 rounded-xl text-[12px] font-medium cursor-pointer"
+                style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-secondary);"
+              >Отмена</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="h-px" style="background-color: var(--border-subtle);"></div>
+
+      <!-- БЛОК 3: АРКАНЫ -->
+      <div>
+        <button
+          type="button"
+          data-section="arcana"
+          class="menu-section-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-left transition-colors cursor-pointer"
+        >
+          <div class="flex items-center gap-3">
+            <span
+              class="w-8 h-8 rounded-xl flex items-center justify-center text-[#A78BFA]"
+              style="background-color: rgba(167, 139, 250, 0.12); border: 1px solid rgba(167, 139, 250, 0.25);"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+                <path d="M12 8l1.3 2.7 3 .4-2.1 2.1.5 3-2.7-1.4-2.7 1.4.5-3-2.1-2.1 3-.4L12 8z" />
+              </svg>
+            </span>
+            <div>
+              <div class="text-[14px] font-semibold leading-tight" style="color: var(--text-primary);">Арканы</div>
+              <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">22 Старших Аркана</div>
+            </div>
+          </div>
+          <span class="section-dot hidden w-2 h-2 rounded-full" style="background-color: var(--accent-gold);"></span>
+        </button>
+
+        <div class="mt-2 pl-2 pr-1">
+          <div class="flex items-center justify-between px-2 mb-1.5">
+            <span class="text-[10.5px] font-semibold uppercase tracking-[0.06em]" style="color: var(--text-muted);">Сохранённые арканы</span>
+            <span id="saved-arcana-count" class="text-[11px]" style="color: var(--text-muted);">2</span>
+          </div>
+
+          <div id="saved-arcanas-list" class="space-y-1.5"></div>
+
+          <button
+            id="toggle-add-arcana-btn"
+            type="button"
+            class="mt-2 w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-[12px] font-medium active:scale-[0.99] transition-all cursor-pointer"
+            style="border: 1px dashed var(--border-strong); color: var(--text-secondary);"
+          >
+            <span>+ Добавить аркан</span>
+          </button>
+
+          <!-- Форма добавления аркана (скрыта по умолчанию) -->
+          <form
+            id="add-arcana-form"
+            class="hidden mt-2.5 p-3 rounded-2xl space-y-2 animate-fade-up"
+            style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+          >
+            <div class="text-[12px] font-semibold" style="color: var(--text-primary);">Профиль Аркана</div>
+            <input
+              id="new-arcana-label"
+              type="text"
+              placeholder="Имя / метка (например, Мой портрет)"
+              maxlength="24"
+              required
+              class="w-full px-3 py-2 rounded-xl text-[12.5px] focus:outline-none"
+              style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+            />
+            <div>
+              <label class="block text-[10.5px] mb-1" style="color: var(--text-muted);">Рассчитать по дате (опционально)</label>
+              <input
+                id="new-arcana-date"
+                type="date"
+                class="w-full px-2.5 py-1.5 rounded-xl text-[12px] focus:outline-none"
+                style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+              />
+            </div>
+            <div>
+              <label class="block text-[10.5px] mb-1" style="color: var(--text-muted);">Или выбрать из 22 Старших Арканов</label>
+              <select
+                id="new-arcana-select"
+                class="w-full px-2.5 py-2 rounded-xl text-[12px] focus:outline-none cursor-pointer"
+                style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+              ></select>
+            </div>
+            <div class="flex items-center gap-2 pt-0.5">
+              <button
+                type="submit"
+                class="flex-1 py-2 rounded-xl text-[12px] font-semibold active:scale-95 transition-all cursor-pointer"
+                style="background-color: var(--bg-user-bubble); color: var(--text-user-bubble);"
+              >Сохранить</button>
+              <button
+                id="cancel-add-arcana-btn"
+                type="button"
+                class="px-3 py-2 rounded-xl text-[12px] font-medium cursor-pointer"
+                style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-secondary);"
+              >Отмена</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <div class="h-px" style="background-color: var(--border-subtle);"></div>
+
+      <!-- БЛОК 4: СИНАСТРИЯ -->
+      <div>
+        <button
+          type="button"
+          data-section="synastry"
+          class="menu-section-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-left transition-colors cursor-pointer"
+        >
+          <div class="flex items-center gap-3">
+            <span
+              class="w-8 h-8 rounded-xl flex items-center justify-center text-[#F43F5E]"
+              style="background-color: rgba(244, 63, 94, 0.12); border: 1px solid rgba(244, 63, 94, 0.24);"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <circle cx="9.5" cy="12" r="5.5" />
+                <circle cx="14.5" cy="12" r="5.5" />
+              </svg>
+            </span>
+            <div>
+              <div class="text-[14px] font-semibold leading-tight" style="color: var(--text-primary);">Синастрия</div>
+              <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">Совместимость пары</div>
+            </div>
+          </div>
+          <span class="section-dot hidden w-2 h-2 rounded-full" style="background-color: var(--accent-gold);"></span>
+        </button>
+
+        <div class="mt-2 pl-2 pr-1 space-y-2">
+          <!-- Переключатель Наталки / Арканы -->
+          <div
+            class="flex items-center p-1 rounded-xl"
+            style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+          >
+            <button
+              type="button"
+              data-synastry-mode="natal"
+              class="synastry-mode-pill flex-1 py-1.5 rounded-lg text-[11.5px] font-medium transition-all cursor-pointer"
+            >Наталки</button>
+            <button
+              type="button"
+              data-synastry-mode="arcana"
+              class="synastry-mode-pill flex-1 py-1.5 rounded-lg text-[11.5px] font-medium transition-all cursor-pointer"
+            >Арканы</button>
+          </div>
+
+          <div
+            class="p-2.5 rounded-xl space-y-2"
+            style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+          >
+            <div>
+              <label class="block text-[10.5px] font-medium mb-1" style="color: var(--text-muted);">Партнёр 1</label>
+              <select
+                id="synastry-partner-1"
+                class="w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium focus:outline-none cursor-pointer"
+                style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+              ></select>
+            </div>
+            <div>
+              <label class="block text-[10.5px] font-medium mb-1" style="color: var(--text-muted);">Партнёр 2</label>
+              <select
+                id="synastry-partner-2"
+                class="w-full px-2.5 py-1.5 rounded-lg text-[12px] font-medium focus:outline-none cursor-pointer"
+                style="background-color: var(--bg-app); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+              ></select>
+            </div>
+            <button
+              id="apply-synastry-btn"
+              type="button"
+              class="w-full py-2 rounded-lg text-[12px] font-semibold active:scale-[0.99] transition-all cursor-pointer"
+              style="background-color: var(--bg-user-bubble); color: var(--text-user-bubble);"
+            >Запустить разбор совместимости</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="h-px" style="background-color: var(--border-subtle);"></div>
+
+      <!-- БЛОК 5: ТРАНЗИТЫ -->
+      <div>
+        <button
+          type="button"
+          data-section="transits"
+          class="menu-section-btn w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-left transition-colors cursor-pointer"
+        >
+          <div class="flex items-center gap-3">
+            <span
+              class="w-8 h-8 rounded-xl flex items-center justify-center text-[#38BDF8]"
+              style="background-color: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.24);"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+                <circle cx="12" cy="12" r="9" />
+                <polyline points="12 7 12 12 15.5 14" />
+              </svg>
+            </span>
+            <div>
+              <div class="text-[14px] font-semibold leading-tight" style="color: var(--text-primary);">Транзиты</div>
+              <div class="text-[11px] mt-0.5" style="color: var(--text-secondary);">Динамика на период</div>
+            </div>
+          </div>
+          <span class="section-dot hidden w-2 h-2 rounded-full" style="background-color: var(--accent-gold);"></span>
+        </button>
+
+        <div class="mt-2 pl-2 pr-1 space-y-2">
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-transit-period="Неделя" class="transit-pill flex-1 py-1.5 rounded-xl text-[11.5px] font-medium transition-all cursor-pointer">Неделя</button>
+            <button type="button" data-transit-period="Месяц" class="transit-pill flex-1 py-1.5 rounded-xl text-[11.5px] font-medium transition-all cursor-pointer">Месяц</button>
+            <button type="button" data-transit-period="Год" class="transit-pill flex-1 py-1.5 rounded-xl text-[11.5px] font-medium transition-all cursor-pointer">Год</button>
+          </div>
+          <button
+            id="apply-transits-btn"
+            type="button"
+            class="w-full py-2 rounded-xl text-[12px] font-semibold active:scale-[0.99] transition-all cursor-pointer"
+            style="background-color: var(--bg-user-bubble); color: var(--text-user-bubble);"
+          >Запустить транзитный прогноз</button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Подвал меню -->
+    <div
+      class="px-5 py-3 text-[11px] flex items-center justify-between shrink-0"
+      style="border-top: 1px solid var(--border-subtle); color: var(--text-muted);"
+    >
+      <span>Astro-known · TMA</span>
+      <span id="backend-badge" class="font-medium" style="color: var(--accent-gold);">Netlify Ready</span>
+    </div>
+  </aside>
+
+  <!-- =====================================================================
+       5. ПОЛНОЭКРАННОЕ СЛАЙД-ШОУ «ОБУЧЕНИЕ» (ЗАКРЫТО ПО УМОЛЧАНИЮ)
+       ===================================================================== -->
+  <div
+    id="education-overlay"
+    class="edu-overlay"
+    style="opacity: 0; visibility: hidden; pointer-events: none; padding-top: var(--safe-top); padding-bottom: var(--safe-bottom);"
+    aria-hidden="true"
+  >
+    <!-- Верхняя панель прогресса и закрытия -->
+    <div class="px-4 pt-3 pb-2 shrink-0">
+      <div id="edu-progress-bars" class="flex items-center gap-1.5 mb-3"></div>
+      <div class="flex items-center justify-between gap-2">
+        <span
+          id="edu-course-meta"
+          class="text-[12px] font-semibold tracking-[0.02em] truncate"
+          style="color: var(--accent-gold);"
+        >Время изучения: 2 мин 10 сек</span>
+        <button
+          id="close-education-btn"
+          type="button"
+          aria-label="Закрыть обучение"
+          class="w-9 h-9 rounded-full shrink-0 flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
+          style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Сцена слайда (поддерживает свайпы влево/вправо) -->
+    <div
+      id="edu-slide-stage"
+      class="flex-1 overflow-y-auto no-scrollbar px-5 py-2 flex flex-col justify-center"
+    >
+      <div class="w-[156px] h-[156px] mx-auto mb-4 flex items-center justify-center shrink-0">
+        <svg id="edu-planet-svg" viewBox="0 0 180 180" class="w-full h-full overflow-visible" aria-hidden="true"></svg>
+      </div>
+
+      <div id="edu-slide-content" class="max-w-[380px] mx-auto w-full animate-fade-up">
+        <div class="flex items-center justify-center mb-2">
+          <span
+            id="edu-tag"
+            class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-[0.04em] uppercase"
+            style="background-color: var(--accent-gold-soft); color: var(--accent-gold);"
+          >Механика</span>
+        </div>
+
+        <h2
+          id="edu-title"
+          class="text-[24px] leading-[1.15] font-bold tracking-[-0.025em] text-center"
+          style="color: var(--text-primary);"
+        >Заголовок</h2>
+
+        <p
+          id="edu-thesis"
+          class="mt-2.5 text-[14px] leading-[1.5] text-center font-medium"
+          style="color: var(--text-primary); opacity: 0.92;"
+        ></p>
+
+        <div
+          class="mt-4 p-4 rounded-2xl space-y-2"
+          style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle);"
+        >
+          <div
+            id="edu-case-label"
+            class="text-[11px] font-semibold uppercase tracking-[0.06em]"
+            style="color: var(--accent-gold);"
+          >Разбор</div>
+          <p
+            id="edu-case-text"
+            class="text-[13.5px] leading-[1.52]"
+            style="color: var(--text-secondary);"
+          ></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Нижняя панель навигации по слайдам -->
+    <div class="px-5 pt-2 pb-4 flex items-center justify-between gap-3 shrink-0">
+      <button
+        id="edu-prev-btn"
+        type="button"
+        class="h-12 px-5 rounded-full text-[14px] font-medium flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer disabled:opacity-30"
+        style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--text-primary);"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6" />
+        </svg>
+        <span>Назад</span>
+      </button>
+
+      <button
+        id="edu-next-btn"
+        type="button"
+        class="flex-1 h-12 px-6 rounded-full text-[14px] font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition-all cursor-pointer"
+        style="background-color: var(--bg-user-bubble); color: var(--text-user-bubble);"
+      >
+        <span id="edu-next-label">Дальше</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       6. JAVASCRIPT: ИНТЕГРАЦИЯ С /.netlify/functions/chart И /chat
+       ===================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      // Гарантированный сброс всех оверлеев при старте
+      function forceCloseAllOverlays() {
+        const drawer = document.getElementById('drawer-panel');
+        const backdrop = document.getElementById('drawer-backdrop');
+        const edu = document.getElementById('education-overlay');
+
+        if (drawer) {
+          drawer.classList.remove('open');
+          drawer.style.transform = 'translateX(-105%)';
+          drawer.style.visibility = 'hidden';
+          drawer.style.pointerEvents = 'none';
+        }
+        if (backdrop) {
+          backdrop.classList.remove('open');
+          backdrop.style.opacity = '0';
+          backdrop.style.visibility = 'hidden';
+          backdrop.style.pointerEvents = 'none';
+        }
+        if (edu) {
+          edu.classList.remove('open');
+          edu.style.opacity = '0';
+          edu.style.visibility = 'hidden';
+          edu.style.pointerEvents = 'none';
+        }
+      }
+
+      forceCloseAllOverlays();
+
+      // ===================================================================
+      // A. КЛЮЧИ ХРАНИЛИЩА И ЭНДПОИНТЫ NETLIFY FUNCTIONS
+      // ===================================================================
+      const THEME_KEY = 'astro_ai_theme_v3';
+      const CHARTS_KEY = 'astro_ai_charts_v3';
+      const ARCANAS_KEY = 'astro_ai_arcanas_v3';
+      const API_CHART_URL = '/.netlify/functions/chart';
+      const API_CHAT_URL = '/.netlify/functions/chat';
+
+      function getSavedTheme() {
+        try {
+          const val = localStorage.getItem(THEME_KEY);
+          if (val === 'light' || val === 'dark') return val;
+        } catch (e) {}
+        return 'dark';
+      }
+
+      function syncTelegramTheme(theme) {
+        try {
+          const tg = window.Telegram && window.Telegram.WebApp;
+          if (!tg) return;
+          const hex = theme === 'dark' ? '#0D0E12' : '#FFFFFF';
+          if (typeof tg.setHeaderColor === 'function') tg.setHeaderColor(hex);
+          if (typeof tg.setBackgroundColor === 'function') tg.setBackgroundColor(hex);
+        } catch (e) {}
+      }
+
+      function hapticLight() {
+        try {
+          const hf = window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback;
+          if (hf && typeof hf.impactOccurred === 'function') hf.impactOccurred('light');
+        } catch (e) {}
+      }
+
+      // ===================================================================
+      // B. СПРАВОЧНИКИ (22 АРКАНА, ДЕФОЛТНЫЕ КАРТЫ, КУРСЫ ОБУЧЕНИЯ)
+      // ===================================================================
+      const MAJOR_ARCANA_DECK = [
+        { num: 1, roman: 'I', name: 'Маг', keyword: 'Воля, инициатива и управление словом' },
+        { num: 2, roman: 'II', name: 'Верховная Жрица', keyword: 'Интуиция, скрытые знания и наблюдение' },
+        { num: 3, roman: 'III', name: 'Императрица', keyword: 'Ресурс, плодородие и материальный рост' },
+        { num: 4, roman: 'IV', name: 'Император', keyword: 'Власть, структура и жёсткий контроль' },
+        { num: 5, roman: 'V', name: 'Иерофант', keyword: 'Система, правила, традиция и наставничество' },
+        { num: 6, roman: 'VI', name: 'Влюблённые', keyword: 'Стратегический выбор, союз и притяжение' },
+        { num: 7, roman: 'VII', name: 'Колесница', keyword: 'Прорыв, скорость и захват территории' },
+        { num: 8, roman: 'VIII', name: 'Справедливость', keyword: 'Баланс, причина-следствие и закон' },
+        { num: 9, roman: 'IX', name: 'Отшельник', keyword: 'Глубокий анализ, автономия и мудрость' },
+        { num: 10, roman: 'X', name: 'Колесо Фортуны', keyword: 'Циклы, тайминг и смена фазы' },
+        { num: 11, roman: 'XI', name: 'Сила', keyword: 'Выдержка, укрощение импульсов и напор' },
+        { num: 12, roman: 'XII', name: 'Повешенный', keyword: 'Смена оптики, пауза и нестандартный ход' },
+        { num: 13, roman: 'XIII', name: 'Смерть', keyword: 'Радикальная зачистка и перезапуск' },
+        { num: 14, roman: 'XIV', name: 'Умеренность', keyword: 'Синтез, точная дозировка и устойчивость' },
+        { num: 15, roman: 'XV', name: 'Дьявол', keyword: 'Магнетизм, крупный капитал и искушения' },
+        { num: 16, roman: 'XVI', name: 'Башня', keyword: 'Слом устаревших конструкций и пробуждение' },
+        { num: 17, roman: 'XVII', name: 'Звезда', keyword: 'Дальний горизонт, медийность и ориентир' },
+        { num: 18, roman: 'XVIII', name: 'Луна', keyword: 'Подсознание, туман и работа с образами' },
+        { num: 19, roman: 'XIX', name: 'Солнце', keyword: 'Лидерство, ясность и открытая экспансия' },
+        { num: 20, roman: 'XX', name: 'Страшный Суд', keyword: 'Переоценка, призвание и масштабный сдвиг' },
+        { num: 21, roman: 'XXI', name: 'Мир', keyword: 'Сети, выход за границы и завершённость' },
+        { num: 22, roman: 'XXII', name: 'Шут', keyword: 'Обнуление, свобода и выход из матрицы' }
+      ];
+
+      const DEFAULT_CHARTS = [
+        {
+          id: 'chart-1',
+          name: 'Моя карта',
+          date: '15.05.1995',
+          isoDate: '1995-05-15',
+          time: '14:30',
+          city: 'Москва',
+          calculated: null
+        },
+        {
+          id: 'chart-2',
+          name: 'Анна',
+          date: '03.11.1997',
+          isoDate: '1997-11-03',
+          time: '09:15',
+          city: 'Санкт-Петербург',
+          calculated: null
+        }
+      ];
+
+      const DEFAULT_ARCANAS = [
+        { id: 'arc-1', label: 'Моя карта', arcanaNum: 19, date: '15.05.1995' },
+        { id: 'arc-2', label: 'Анна', arcanaNum: 6, date: '03.11.1997' }
+      ];
+
+      const EDUCATION_COURSES = {
+        essence: {
+          meta: 'Время изучения: 2 мин 10 сек',
+          slides: [
+            {
+              tag: 'Разведсводка · Базовая механика',
+              title: 'Принцип рулетки',
+              symbol: '0',
+              visualType: 'roulette',
+              accent: '#34D399',
+              orbitCount: 3,
+              satellites: 2,
+              thesis: 'Планеты — это зелёный круг и шарик на барабане. Знаки зодиака — 12 секторов с цифрами, определяющими режим работы системы.',
+              caseLabel: 'Аналитика без мистики',
+              caseText: 'В системе нет случайностей: есть вращающийся механизм и конкретный сектор, куда в данный момент смещён центр тяжести. Задача наблюдателя — фиксировать, какая планета в какой слот зашла и по каким правилам сейчас идёт игра.'
+            },
+            {
+              tag: 'Разведсводка · Скорость циклов',
+              title: 'Ритмы 7 планет',
+              symbol: '☉',
+              accent: '#FBBF24',
+              orbitCount: 3,
+              satellites: 3,
+              thesis: 'Каждая планета отвечает за свой контур управления и меняет сектор с строго заданной периодичностью.',
+              caseLabel: 'Тайминги контуров',
+              caseText: 'Солнце меняет сектор раз в месяц — регулирует общий фон и природные циклы. Луна переходит каждые двое суток — управляет краткосрочными эмоциональными колебаниями масс. Сатурн стоит в одном знаке около 2,5 лет — переписывает законы, границы и структуру управления.'
+            },
+            {
+              tag: 'Тектоника · Смена эпох',
+              title: 'Фактор Плутона',
+              symbol: '♇',
+              accent: '#C084FC',
+              orbitCount: 4,
+              satellites: 2,
+              thesis: 'Реальные поколения нарезаются не маркетинговыми ярлыками, а переходом Плутона в новый знак раз в 20–30 лет.',
+              caseLabel: 'Масштаб перестройки',
+              caseText: 'При смене сектора Плутона демонтируется прежняя архитектура: мировоззрение, финансовые модели, геополитический баланс, социальный договор и отношение общества к институтам власти.'
+            },
+            {
+              tag: 'Архив · 2008 – 2024',
+              title: 'Плутон в Козероге',
+              symbol: '♄',
+              accent: '#94A3B8',
+              orbitCount: 3,
+              satellites: 1,
+              thesis: 'Козерог — сектор Сатурна. Сразу после входа Плутона разразился кризис 2008 года, и система на 16 лет ушла в жёсткую вертикаль.',
+              caseLabel: 'Итог шестнадцатилетнего цикла',
+              caseText: 'Максимальная централизация, усиление госаппарата и банковского контроля по формуле «безопасность в обмен на свободу». К финалу цикла классические институты, суды и традиционные медиа исчерпали кредит доверия.'
+            },
+            {
+              tag: 'Текущий цикл · 2024 – 2044',
+              title: 'Вход в Водолея',
+              symbol: '♒',
+              accent: '#38BDF8',
+              orbitCount: 4,
+              satellites: 3,
+              thesis: 'С 2024 года Плутон закрепился в Водолее на два десятилетия. Прежняя жёсткая конструкция больше не удерживает давление.',
+              caseLabel: 'Характеристики нового сектора',
+              caseText: 'Водолей — это сети, алгоритмы, искусственный интеллект, децентрализация и новые идеологические конструкции. Правила за столом обновлены: прежние инструменты влияния перестают давать прежний результат.'
+            },
+            {
+              tag: 'Контур №1 · Управление',
+              title: 'Власть переходит в сети',
+              symbol: '♅',
+              accent: '#2DD4BF',
+              orbitCount: 3,
+              satellites: 2,
+              thesis: 'Классические ведомства и неповоротчивые корпорации теряют монополию на принятие решений.',
+              caseLabel: 'Новая архитектура субъектности',
+              caseText: 'Функцию центров силы перехватывают цифровые платформы, закрытые сообщества и информационные экосистемы. Влияние сосредоточено там, где выстроена собственная сеть и прямой канал доступа к аудитории.'
+            },
+            {
+              tag: 'Контур №2 · Главный актив',
+              title: 'Борьба за внимание',
+              symbol: '☿',
+              accent: '#818CF8',
+              orbitCount: 3,
+              satellites: 2,
+              thesis: 'В эпоху Водолея ключевым сырьём становятся не ископаемые ресурсы, а когнитивный фокус человека.',
+              caseLabel: 'Алгоритмическая среда',
+              caseText: 'Рекомендательные ленты и языковые модели незаметно формируют поведенческие шаблоны. Массовый наблюдатель убеждён в самостоятельности своих оценок, хотя повестка задаётся архитекторами алгоритмов.'
+            },
+            {
+              tag: 'Контур №3 · Стратегия',
+              title: 'Позиция субъекта',
+              symbol: '★',
+              accent: '#F472B6',
+              orbitCount: 4,
+              satellites: 3,
+              thesis: 'В период демонтажа старых опор люди закономерно ищут новые центры кристаллизации.',
+              caseLabel: 'Практический вывод на 20 лет',
+              caseText: 'Преимущество получают те, кто строит автономные медиа-контуры, собственные сообщества и управляет вниманием, вместо того чтобы оставаться пассивным потребителем чужой повестки.'
+            }
+          ]
+        },
+
+        planets: {
+          meta: 'Время изучения: 2 мин 30 сек',
+          slides: [
+            {
+              tag: 'Личная планета · Интеллект',
+              title: 'Меркурий',
+              symbol: '☿',
+              accent: '#38BDF8',
+              orbitCount: 2,
+              satellites: 1,
+              thesis: 'Вычислительный блок личности: скорость обработки данных, речь, переговоры, коммерческая хватка и фильтрация шума.',
+              caseLabel: 'Технический разбор',
+              caseText: 'Меркурий в Близнецах или Деве — быстрый анализ фактов, точность в документах и схемах. Меркурий в Рыбах — образное мышление: слабее в сухих цифрах, но безошибочно считывает скрытые мотивы собеседника.'
+            },
+            {
+              tag: 'Личная планета · Оценка и ресурс',
+              title: 'Венера',
+              symbol: '♀',
+              accent: '#F472B6',
+              orbitCount: 2,
+              satellites: 2,
+              thesis: 'Критерий выбора «свой — чужой», эстетика, отношение к деньгам и реальный запрос в партнёрстве.',
+              caseLabel: 'Технический разбор',
+              caseText: 'Венера в Тельце или Весах — ставка на качество, комфорт и предсказуемый капитал. Венера в Овне или Скорпионе — высокий порог скуки, потребность в адреналине, риске и интенсивной динамике.'
+            },
+            {
+              tag: 'Светило · Центр воли',
+              title: 'Солнце',
+              symbol: '☉',
+              accent: '#FBBF24',
+              orbitCount: 3,
+              satellites: 1,
+              thesis: 'Автономный источник энергии и самоидентификации. Показывает, где человек действует как субъект, а не исполнитель.',
+              caseLabel: 'Технический разбор',
+              caseText: 'Солнце во Льве или Овне — максимальная отдача при личной ответственности и праве первого хода. Солнце в Козероге — накопление силы через дисциплину, статус и длинную дистанцию.'
+            },
+            {
+              tag: 'Светило · Адаптация',
+              title: 'Луна',
+              symbol: '☽',
+              accent: '#CBD5E1',
+              orbitCount: 2,
+              satellites: 1,
+              thesis: 'Базовый контур безопасности, автоматические реакции на стресс, восстановление и бытовые привычки.',
+              caseLabel: 'Технический разбор',
+              caseText: 'Луна в Раке — высокая чувствительность к среде и привязка к ближнему кругу. Луна в Водолее — мгновенное отключение эмоций в кризисе и переход в режим холодного наблюдателя.'
+            },
+            {
+              tag: 'Личная планета · Импульс и защита',
+              title: 'Марс',
+              symbol: '♂',
+              accent: '#F87171',
+              orbitCount: 2,
+              satellites: 2,
+              thesis: 'Механизм действия, преодоления сопротивления и защиты границ. Показывает стиль конфликта и запас топлива.',
+              caseLabel: 'Технический разбор',
+              caseText: 'Марс в Раке не атакует первым — человек выстраивает оборону, запоминает угрозу и бьёт только при нарушении периметра. Марс в Козероге — выверенный удар без лишних эмоций и расхода сил.'
+            },
+            {
+              tag: 'Социальная планета · Экспансия',
+              title: 'Юпитер',
+              symbol: '♃',
+              accent: '#FB923C',
+              orbitCount: 3,
+              satellites: 2,
+              thesis: 'Масштабирование, авторитет, стратегия и социальные лифты. Указывает на зону наиболее лёгкого роста влияния.',
+              caseLabel: 'Технический разбор',
+              caseText: 'Сильный Юпитер даёт широкие связи, умение упаковывать смыслы и управлять большими проектами. При перекосе провоцирует переоценку ресурсов и пустые обещания.'
+            },
+            {
+              tag: 'Социальная планета · Структура',
+              title: 'Сатурн',
+              symbol: '♄',
+              accent: '#94A3B8',
+              orbitCount: 3,
+              satellites: 1,
+              thesis: 'Дисциплина, закон, ограничения и проверка на прочность. В зоне Сатурна результат достигается исключительно трудом.',
+              caseLabel: 'Технический разбор',
+              caseText: 'На цикле 29–30 лет (возвращение Сатурна) происходит жёсткий аудит жизни: всё, что не имеет реального фундамента, отсекается, остаётся только жизнеспособная конструкция.'
+            },
+            {
+              tag: 'Высшая планета · Слом шаблона',
+              title: 'Уран',
+              symbol: '♅',
+              accent: '#2DD4BF',
+              orbitCount: 3,
+              satellites: 3,
+              thesis: 'Резкое обновление, технологии, инсайт и обрыв устаревших связей. Действует внезапно, без предупреждения.',
+              caseLabel: 'Технический разбор',
+              caseText: 'Транзиты Урана по личным планетам принудительно меняют профессию, окружение или локацию. Попытка удержать старый формат приводит к резкому сбою.'
+            },
+            {
+              tag: 'Высшая планета · Идеология и масса',
+              title: 'Нептун',
+              symbol: '♆',
+              accent: '#818CF8',
+              orbitCount: 3,
+              satellites: 2,
+              thesis: 'Образы, коллективные настроения, интуиция и растворение границ. Управляет трендами, искусством и массовыми иллюзиями.',
+              caseLabel: 'Технический разбор',
+              caseText: 'В конструктиве даёт тонкое предчувствие, музыку, кино и работу с большими аудиториями. В деструктиве — самообман, зависимости и потерю опоры на факты.'
+            },
+            {
+              tag: 'Высшая планета · Трансформация',
+              title: 'Плутон',
+              symbol: '♇',
+              accent: '#C084FC',
+              orbitCount: 4,
+              satellites: 2,
+              thesis: 'Концентрированная воля, кризисный менеджмент, крупный капитал и необратимая перестройка систем.',
+              caseLabel: 'Историческая параллель · Плутон в Водолее',
+              caseText: 'Плутон вошёл в Водолей на 20 лет. Предыдущий такой цикл (1778–1798) совпал с крахом монархии во Франции, образованием США и первой промышленной революцией — полной сменой технологического и политического уклада.'
+            }
+          ]
+        },
+
+        zodiacs: {
+          meta: 'Время изучения: 3 мин 00 сек',
+          slides: [
+            {
+              tag: 'Сектор 01 · Огонь · Марс',
+              title: 'Овен',
+              symbol: '♈',
+              accent: '#F87171',
+              orbitCount: 2,
+              satellites: 1,
+              thesis: 'Стартовый импульс и прорыв. Сектор прямого действия без предварительного согласования.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: высокая скорость запуска, смелость в кризисе и способность пробить закрытую дверь. Минус: быстрое выгорание на длинной дистанции и конфликтность.'
+            },
+            {
+              tag: 'Сектор 02 · Земля · Венера',
+              title: 'Телец',
+              symbol: '♉',
+              accent: '#34D399',
+              orbitCount: 2,
+              satellites: 2,
+              thesis: 'Фиксация, накопление и материализация. Переводит идею в твёрдый актив и финансовый поток.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: выносливость, практичность и умение удерживать ресурс. Минус: инертность, упрямство и сопротивление необходимым переменам.'
+            },
+            {
+              tag: 'Сектор 03 · Воздух · Меркурий',
+              title: 'Близнецы',
+              symbol: '♊',
+              accent: '#38BDF8',
+              orbitCount: 3,
+              satellites: 2,
+              thesis: 'Коммуникация, связность и трафик. Быстрый сбор, упаковка и передача информации.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: гибкость, широкий кругозор и лёгкость в контактах. Минус: расфокус, поверхностность и склонность бросать начатое ради новой вводной.'
+            },
+            {
+              tag: 'Сектор 04 · Вода · Луна',
+              title: 'Рак',
+              symbol: '♋',
+              accent: '#CBD5E1',
+              orbitCount: 2,
+              satellites: 1,
+              thesis: 'Периметр безопасности, корни и удержание своих. Работает через интуицию и защиту тыла.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: высокая чуткость к рискам, преданность и умение создать надёжную базу. Минус: закрытость, обидчивость и зависимость решений от настроения.'
+            },
+            {
+              tag: 'Сектор 05 · Огонь · Солнце',
+              title: 'Лев',
+              symbol: '♌',
+              accent: '#FBBF24',
+              orbitCount: 3,
+              satellites: 1,
+              thesis: 'Центр управления, личный бренд и творческая воля. Требует масштаба и признания.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: харизма, щедрость и способность вести за собой людей. Минус: эгоцентризм, зависимость от внешней оценки и демонстративность.'
+            },
+            {
+              tag: 'Сектор 06 · Земля · Меркурий',
+              title: 'Дева',
+              symbol: '♍',
+              accent: '#A3E635',
+              orbitCount: 3,
+              satellites: 2,
+              thesis: 'Детализация, аудит и оптимизация. Находит ошибки в системе и доводит процесс до точности.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: аналитический ум, надёжность и порядок в делах. Минус: гиперкритичность, тревожность из-за мелочей и застревание в рутине.'
+            },
+            {
+              tag: 'Сектор 07 · Воздух · Венера',
+              title: 'Весы',
+              symbol: '♎',
+              accent: '#F472B6',
+              orbitCount: 2,
+              satellites: 2,
+              thesis: 'Баланс, дипломатия и договорённости. Выстраивает архитектуру партнёрских отношений.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: такт, чувство меры и умение находить компромисс в сложных переговорах. Минус: затягивание решений и зависимость от чужого мнения.'
+            },
+            {
+              tag: 'Сектор 08 · Вода · Плутон',
+              title: 'Скорпион',
+              symbol: '♏',
+              accent: '#FB7185',
+              orbitCount: 4,
+              satellites: 2,
+              thesis: 'Глубинный анализ, кризисы и управление чужими ресурсами. Видит скрытую механику процессов.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: стрессоустойчивость, проницательность и концентрация воли. Минус: подозрительность, склонность к тотальному контролю и саморазрушению.'
+            },
+            {
+              tag: 'Сектор 09 · Огонь · Юпитер',
+              title: 'Стрелец',
+              symbol: '♐',
+              accent: '#FB923C',
+              orbitCount: 3,
+              satellites: 2,
+              thesis: 'Стратегия, идеология и выход за пределы локального рынка. Работает на уровне больших смыслов.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: видение перспективы, оптимизм и авторитет. Минус: догматизм, разбрасывание обещаниями и пренебрежение деталями.'
+            },
+            {
+              tag: 'Сектор 10 · Земля · Сатурн',
+              title: 'Козерог',
+              symbol: '♑',
+              accent: '#94A3B8',
+              orbitCount: 3,
+              satellites: 1,
+              thesis: 'Вертикаль, иерархия и холодный расчёт. Сектор достижения долгосрочных целей и статуса.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: железная самодисциплина, ответственность и выносливость. Минус: жёсткость, эмоциональная закрытость и трудоголизм.'
+            },
+            {
+              tag: 'Сектор 11 · Воздух · Уран',
+              title: 'Водолей',
+              symbol: '♒',
+              accent: '#2DD4BF',
+              orbitCount: 3,
+              satellites: 3,
+              thesis: 'Сети, инновации и взгляд из будущего. Ломает устаревшие правила и объединяет единомышленников.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: нестандартное мышление, технологичность и независимость. Минус: отстранённость, хаотичность и неприятие любой субординации.'
+            },
+            {
+              tag: 'Сектор 12 · Вода · Нептун',
+              title: 'Рыбы',
+              symbol: '♓',
+              accent: '#818CF8',
+              orbitCount: 3,
+              satellites: 2,
+              thesis: 'Синтез, интуиция и работа с тонким фоном. Завершающий сектор круга, растворяющий жёсткие формы.',
+              caseLabel: 'Плюс и минус в работе',
+              caseText: 'Плюс: глубокая эмпатия, творческое чутьё и понимание скрытых трендов. Минус: уход от реальности, размытые границы и склонность к иллюзиям.'
+            }
+          ]
+        }
+      };
+
+      const QUICK_CHIPS = [
+        {
+          text: 'Личный прогноз на неделю',
+          dark: { bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.28)', color: '#7DD3FC' },
+          light: { bg: '#EFF8FF', border: '#D1E9FF', color: '#026AA2' },
+          icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`
+        },
+        {
+          text: 'Где мои деньги в карте?',
+          dark: { bg: 'rgba(52, 211, 153, 0.12)', border: 'rgba(52, 211, 153, 0.28)', color: '#6EE7B7' },
+          light: { bg: '#ECFDF3', border: '#CCEEDB', color: '#067647' },
+          icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`
+        },
+        {
+          text: 'Разбор отношений и синастрии',
+          dark: { bg: 'rgba(244, 63, 94, 0.13)', border: 'rgba(244, 63, 94, 0.28)', color: '#FDA4AF' },
+          light: { bg: '#FFF1F3', border: '#FFD9E0', color: '#C01048' },
+          icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`
+        },
+        {
+          text: 'Мой главный тормоз по Сатурну',
+          dark: { bg: 'rgba(167, 139, 250, 0.13)', border: 'rgba(167, 139, 250, 0.28)', color: '#C4B5FD' },
+          light: { bg: '#F5F3FF', border: '#E2DCFF', color: '#6941C6' },
+          icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`
+        },
+        {
+          text: 'Как работает мой Марс?',
+          dark: { bg: 'rgba(251, 146, 60, 0.12)', border: 'rgba(251, 146, 60, 0.28)', color: '#FDBA74' },
+          light: { bg: '#FFF4ED', border: '#FCD9C2', color: '#C2410C' },
+          icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`
+        },
+        {
+          text: 'Транзиты на ближайший месяц',
+          dark: { bg: 'rgba(45, 212, 191, 0.12)', border: 'rgba(45, 212, 191, 0.28)', color: '#5EEAD4' },
+          light: { bg: '#F0FDFA', border: '#CCFBF1', color: '#0F766E' },
+          icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`
+        },
+        {
+          text: 'Разбор моего Аркана',
+          dark: { bg: 'rgba(251, 191, 36, 0.12)', border: 'rgba(251, 191, 36, 0.28)', color: '#FCD34D' },
+          light: { bg: '#FFFAEB', border: '#FDE6B0', color: '#B54708' },
+          icon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
+        }
+      ];
+
+      // ===================================================================
+      // C. СОСТОЯНИЕ И УТИЛИТЫ
+      // ===================================================================
+      function loadList(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return JSON.parse(JSON.stringify(fallback));
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch (e) {}
+        return JSON.parse(JSON.stringify(fallback));
+      }
+
+      function saveList(key, list) {
+        try {
+          localStorage.setItem(key, JSON.stringify(list));
+        } catch (e) {}
+      }
+
+      function getArcanaInfo(num) {
+        return MAJOR_ARCANA_DECK.find((a) => a.num === Number(num)) || MAJOR_ARCANA_DECK[0];
+      }
+
+      function calcArcanaFromDate(isoDate) {
+        if (!isoDate) return 1;
+        const digits = isoDate.replace(/\D/g, '').split('').map(Number);
+        let sum = digits.reduce((acc, n) => acc + n, 0);
+        while (sum > 22) {
+          sum = String(sum).split('').map(Number).reduce((acc, n) => acc + n, 0);
+        }
+        return sum === 0 ? 22 : sum;
+      }
+
+      function formatDateRu(isoDate) {
+        if (!isoDate || !isoDate.includes('-')) return isoDate;
+        const [y, m, d] = isoDate.split('-');
+        return `${d}.${m}.${y}`;
+      }
+
+      function toIsoDate(chart) {
+        if (chart.isoDate) return chart.isoDate;
+        if (chart.date && chart.date.includes('.')) {
+          const [d, m, y] = chart.date.split('.');
+          return `${y}-${m}-${d}`;
+        }
+        return '1995-05-15';
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      const state = {
+        theme: getSavedTheme(),
+        section: 'natal',
+        transitPeriod: 'Неделя',
+        synastryMode: 'natal',
+        charts: loadList(CHARTS_KEY, DEFAULT_CHARTS),
+        activeChartId: null,
+        arcanas: loadList(ARCANAS_KEY, DEFAULT_ARCANAS),
+        activeArcanaId: null,
+        synastryPartner1Id: null,
+        synastryPartner2Id: null,
+        isChatActive: false,
+        isTyping: false,
+        backendOnline: null,
+        eduCourseKey: 'essence',
+        eduSlideIndex: 0
+      };
+
+      state.activeChartId = state.charts[0].id;
+      state.activeArcanaId = state.arcanas[0].id;
+      state.synastryPartner1Id = state.charts[0].id;
+      state.synastryPartner2Id = (state.charts[1] || state.charts[0]).id;
+
+      function getActiveChart() {
+        return state.charts.find((c) => c.id === state.activeChartId) || state.charts[0];
+      }
+
+      function getActiveArcana() {
+        return state.arcanas.find((a) => a.id === state.activeArcanaId) || state.arcanas[0];
+      }
+
+      function getSynastryPair() {
+        if (state.synastryMode === 'arcana') {
+          const p1 = state.arcanas.find((a) => a.id === state.synastryPartner1Id) || state.arcanas[0];
+          const p2 = state.arcanas.find((a) => a.id === state.synastryPartner2Id) || state.arcanas[1] || state.arcanas[0];
+          const a1 = getArcanaInfo(p1.arcanaNum);
+          const a2 = getArcanaInfo(p2.arcanaNum);
+          return {
+            p1,
+            p2,
+            a1,
+            a2,
+            first: `${p1.label} (${a1.roman} ${a1.name})`,
+            second: `${p2.label} (${a2.roman} ${a2.name})`,
+            short: `${a1.roman} ${a1.name} + ${a2.roman} ${a2.name}`
+          };
+        }
+        const c1 = state.charts.find((c) => c.id === state.synastryPartner1Id) || state.charts[0];
+        const c2 = state.charts.find((c) => c.id === state.synastryPartner2Id) || state.charts[1] || state.charts[0];
+        return {
+          c1,
+          c2,
+          first: `${c1.name} (${c1.date})`,
+          second: `${c2.name} (${c2.date})`,
+          short: `${c1.name} + ${c2.name}`
+        };
+      }
+
+      // ===================================================================
+      // D. ИНТЕГРАЦИЯ С БЭКЕНДОМ (/.netlify/functions/chart)
+      // ===================================================================
+      async function fetchCalculatedChart(chartObj, forceRefresh = false) {
+        if (chartObj.calculated && !forceRefresh) {
+          return chartObj.calculated;
+        }
+        try {
+          const res = await fetch(API_CHART_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: chartObj.name,
+              date: toIsoDate(chartObj),
+              time: chartObj.time || '12:00',
+              city: chartObj.city || 'Москва'
+            })
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && data.chart) {
+            chartObj.calculated = data.chart;
+            state.backendOnline = true;
+            saveList(CHARTS_KEY, state.charts);
+            updateBackendBadge();
+            return data.chart;
+          }
+        } catch (err) {
+          state.backendOnline = false;
+          updateBackendBadge();
+        }
+        return chartObj.calculated || null;
+      }
+
+      async function fetchSynastryCharts(c1, c2) {
+        if (c1.calculated && c2.calculated) {
+          return { chart1: c1.calculated, chart2: c2.calculated };
+        }
+        try {
+          const res = await fetch(API_CHART_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'synastry',
+              person1: { name: c1.name, date: toIsoDate(c1), time: c1.time || '12:00', city: c1.city || 'Москва' },
+              person2: { name: c2.name, date: toIsoDate(c2), time: c2.time || '12:00', city: c2.city || 'Москва' }
+            })
+          });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const data = await res.json();
+          if (data && data.chart1 && data.chart2) {
+            c1.calculated = data.chart1;
+            c2.calculated = data.chart2;
+            state.backendOnline = true;
+            saveList(CHARTS_KEY, state.charts);
+            updateBackendBadge();
+            return { chart1: data.chart1, chart2: data.chart2 };
+          }
+        } catch (e) {
+          state.backendOnline = false;
+          updateBackendBadge();
+        }
+        return {
+          chart1: c1.calculated || { name: c1.name, date: c1.date, city: c1.city },
+          chart2: c2.calculated || { name: c2.name, date: c2.date, city: c2.city }
+        };
+      }
+
+      // ===================================================================
+      // E. ССЫЛКИ НА DOM-ЭЛЕМЕНТЫ
+      // ===================================================================
+      const els = {
+        themeLightBtn: document.getElementById('theme-light-btn'),
+        themeDarkBtn: document.getElementById('theme-dark-btn'),
+        openDrawerBtn: document.getElementById('open-drawer-btn'),
+        closeDrawerBtn: document.getElementById('close-drawer-btn'),
+        drawerBackdrop: document.getElementById('drawer-backdrop'),
+        drawerPanel: document.getElementById('drawer-panel'),
+        headerTitle: document.getElementById('header-title'),
+        headerSubtitle: document.getElementById('header-subtitle'),
+        resetBar: document.getElementById('reset-bar'),
+        resetChatBtn: document.getElementById('reset-chat-btn'),
+        astrolabeTrigger: document.getElementById('astrolabe-trigger'),
+        engineStatusDot: document.getElementById('engine-status-dot'),
+        modeBadgeText: document.getElementById('mode-badge-text'),
+        modeInfoTitle: document.getElementById('mode-info-title'),
+        modeInfoDesc: document.getElementById('mode-info-desc'),
+        modeInfoPill: document.getElementById('mode-info-pill'),
+        modePlanetsStrip: document.getElementById('mode-planets-strip'),
+        chipsContainer: document.getElementById('chips-container'),
+        welcomeView: document.getElementById('welcome-view'),
+        chatView: document.getElementById('chat-view'),
+        chatMessages: document.getElementById('chat-messages'),
+        mainScroll: document.getElementById('main-scroll'),
+        chatForm: document.getElementById('chat-form'),
+        inputPill: document.getElementById('input-pill'),
+        chatInput: document.getElementById('chat-input'),
+        sendBtn: document.getElementById('send-btn'),
+        savedChartsList: document.getElementById('saved-charts-list'),
+        savedCount: document.getElementById('saved-count'),
+        drawerChartPlacements: document.getElementById('drawer-chart-placements'),
+        recalcActiveChartBtn: document.getElementById('recalc-active-chart-btn'),
+        toggleAddChartBtn: document.getElementById('toggle-add-chart-btn'),
+        addChartForm: document.getElementById('add-chart-form'),
+        saveChartSubmitBtn: document.getElementById('save-chart-submit-btn'),
+        cancelAddChartBtn: document.getElementById('cancel-add-chart-btn'),
+        newChartName: document.getElementById('new-chart-name'),
+        newChartDate: document.getElementById('new-chart-date'),
+        newChartTime: document.getElementById('new-chart-time'),
+        newChartCity: document.getElementById('new-chart-city'),
+        savedArcanasList: document.getElementById('saved-arcanas-list'),
+        savedArcanaCount: document.getElementById('saved-arcana-count'),
+        toggleAddArcanaBtn: document.getElementById('toggle-add-arcana-btn'),
+        addArcanaForm: document.getElementById('add-arcana-form'),
+        cancelAddArcanaBtn: document.getElementById('cancel-add-arcana-btn'),
+        newArcanaLabel: document.getElementById('new-arcana-label'),
+        newArcanaDate: document.getElementById('new-arcana-date'),
+        newArcanaSelect: document.getElementById('new-arcana-select'),
+        synastryPartner1: document.getElementById('synastry-partner-1'),
+        synastryPartner2: document.getElementById('synastry-partner-2'),
+        applySynastryBtn: document.getElementById('apply-synastry-btn'),
+        applyTransitsBtn: document.getElementById('apply-transits-btn'),
+        backendBadge: document.getElementById('backend-badge'),
+        educationOverlay: document.getElementById('education-overlay'),
+        closeEducationBtn: document.getElementById('close-education-btn'),
+        eduProgressBars: document.getElementById('edu-progress-bars'),
+        eduCourseMeta: document.getElementById('edu-course-meta'),
+        eduSlideStage: document.getElementById('edu-slide-stage'),
+        eduPlanetSvg: document.getElementById('edu-planet-svg'),
+        eduSlideContent: document.getElementById('edu-slide-content'),
+        eduTag: document.getElementById('edu-tag'),
+        eduTitle: document.getElementById('edu-title'),
+        eduThesis: document.getElementById('edu-thesis'),
+        eduCaseLabel: document.getElementById('edu-case-label'),
+        eduCaseText: document.getElementById('edu-case-text'),
+        eduPrevBtn: document.getElementById('edu-prev-btn'),
+        eduNextBtn: document.getElementById('edu-next-btn'),
+        eduNextLabel: document.getElementById('edu-next-label')
+      };
+
+      function updateBackendBadge() {
+        if (state.backendOnline === true) {
+          els.backendBadge.textContent = 'Engine Online';
+          els.backendBadge.style.color = '#34D399';
+          els.engineStatusDot.style.backgroundColor = '#34D399';
+        } else if (state.backendOnline === false) {
+          els.backendBadge.textContent = 'Preview Mode';
+          els.backendBadge.style.color = 'var(--accent-gold)';
+          els.engineStatusDot.style.backgroundColor = 'var(--accent-gold)';
+        }
+      }
+
+      // ===================================================================
+      // F. БУРГЕР-МЕНЮ И ПЕРЕКЛЮЧЕНИЕ ТЕМЫ
+      // ===================================================================
+      function openDrawer() {
+        hapticLight();
+        els.drawerBackdrop.classList.add('open');
+        els.drawerBackdrop.style.opacity = '1';
+        els.drawerBackdrop.style.visibility = 'visible';
+        els.drawerBackdrop.style.pointerEvents = 'auto';
+
+        els.drawerPanel.classList.add('open');
+        els.drawerPanel.style.transform = 'translateX(0)';
+        els.drawerPanel.style.visibility = 'visible';
+        els.drawerPanel.style.pointerEvents = 'auto';
+      }
+
+      function closeDrawer() {
+        els.drawerBackdrop.classList.remove('open');
+        els.drawerBackdrop.style.opacity = '0';
+        els.drawerBackdrop.style.visibility = 'hidden';
+        els.drawerBackdrop.style.pointerEvents = 'none';
+
+        els.drawerPanel.classList.remove('open');
+        els.drawerPanel.style.transform = 'translateX(-105%)';
+        els.drawerPanel.style.visibility = 'hidden';
+        els.drawerPanel.style.pointerEvents = 'none';
+      }
+
+      els.openDrawerBtn.addEventListener('click', openDrawer);
+      els.closeDrawerBtn.addEventListener('click', () => {
+        hapticLight();
+        closeDrawer();
+      });
+      els.drawerBackdrop.addEventListener('click', closeDrawer);
+
+      function applyTheme(theme) {
+        state.theme = theme;
+        document.documentElement.setAttribute('data-theme', theme);
+        try {
+          localStorage.setItem(THEME_KEY, theme);
+        } catch (e) {}
+
+        if (theme === 'light') {
+          els.themeLightBtn.style.backgroundColor = 'var(--pill-active-bg)';
+          els.themeLightBtn.style.color = '#D97706';
+          els.themeLightBtn.style.boxShadow = '0 1px 4px rgba(0,0,0,0.08)';
+
+          els.themeDarkBtn.style.backgroundColor = 'transparent';
+          els.themeDarkBtn.style.color = 'var(--text-muted)';
+          els.themeDarkBtn.style.boxShadow = 'none';
+        } else {
+          els.themeDarkBtn.style.backgroundColor = 'var(--pill-active-bg)';
+          els.themeDarkBtn.style.color = '#E5C47B';
+          els.themeDarkBtn.style.boxShadow = '0 1px 6px rgba(0,0,0,0.38)';
+
+          els.themeLightBtn.style.backgroundColor = 'transparent';
+          els.themeLightBtn.style.color = 'var(--text-muted)';
+          els.themeLightBtn.style.boxShadow = 'none';
+        }
+
+        syncTelegramTheme(theme);
+        renderChips();
+        renderSavedCharts();
+        renderSavedArcanas();
+        renderSynastryControls();
+        updateHeaderAndCard();
+      }
+
+      els.themeLightBtn.addEventListener('click', () => {
+        if (state.theme === 'light') return;
+        hapticLight();
+        applyTheme('light');
+      });
+
+      els.themeDarkBtn.addEventListener('click', () => {
+        if (state.theme === 'dark') return;
+        hapticLight();
+        applyTheme('dark');
+      });
+
+      els.astrolabeTrigger.addEventListener('click', () => {
+        hapticLight();
+        els.astrolabeTrigger.classList.add('astrolabe-boost');
+        setTimeout(() => {
+          els.astrolabeTrigger.classList.remove('astrolabe-boost');
+        }, 1200);
+      });
+
+      // ===================================================================
+      // G. ОБУЧЕНИЕ (СЛАЙД-ШОУ БЕЗ СЧЁТЧИКА СЛАЙДОВ)
+      // ===================================================================
+      function buildOrbitalSvg(slide) {
+        const accent = slide.accent;
+        if (slide.visualType === 'roulette') {
+          return `
+            <circle cx="90" cy="90" r="80" fill="none" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.2" />
+            <circle cx="90" cy="90" r="66" fill="none" stroke="${accent}" stroke-width="1.2" stroke-dasharray="10 6" stroke-opacity="0.85" />
+            <circle cx="90" cy="90" r="50" fill="none" stroke="currentColor" stroke-width="0.85" stroke-opacity="0.24" />
+            <g class="edu-orbit-cw">
+              <line x1="90" y1="10" x2="90" y2="24" stroke="${accent}" stroke-width="1.4" />
+              <line x1="90" y1="156" x2="90" y2="170" stroke="currentColor" stroke-width="1" stroke-opacity="0.45" />
+              <line x1="10" y1="90" x2="24" y2="90" stroke="currentColor" stroke-width="1" stroke-opacity="0.45" />
+              <line x1="156" y1="90" x2="170" y2="90" stroke="currentColor" stroke-width="1" stroke-opacity="0.45" />
+              <circle cx="90" cy="15" r="4" fill="${accent}" />
+            </g>
+            <g class="edu-orbit-ccw">
+              <circle cx="90" cy="40" r="3" fill="#FBBF24" />
+              <circle cx="140" cy="90" r="2.3" fill="currentColor" fill-opacity="0.7" />
+            </g>
+            <g class="edu-core-pulse">
+              <circle cx="90" cy="90" r="24" fill="var(--bg-surface)" stroke="${accent}" stroke-width="1.4" />
+              <text x="90" y="96" text-anchor="middle" fill="${accent}" font-size="16" font-weight="700" font-family="Inter, sans-serif">0 · 12</text>
+            </g>
+          `;
+        }
+
+        let rings = '';
+        if (slide.orbitCount >= 2) {
+          rings += `<circle cx="90" cy="90" r="74" fill="none" stroke="currentColor" stroke-width="0.9" stroke-opacity="0.18" />`;
+          rings += `<circle cx="90" cy="90" r="60" fill="none" stroke="${accent}" stroke-width="1" stroke-dasharray="3 6" stroke-opacity="0.72" />`;
+        }
+        if (slide.orbitCount >= 3) {
+          rings += `<circle cx="90" cy="90" r="45" fill="none" stroke="currentColor" stroke-width="0.85" stroke-opacity="0.22" />`;
+        }
+        if (slide.orbitCount >= 4) {
+          rings += `<circle cx="90" cy="90" r="82" fill="none" stroke="${accent}" stroke-width="0.75" stroke-dasharray="1.5 5" stroke-opacity="0.45" />`;
+        }
+
+        const saturnRing = slide.title === 'Сатурн'
+          ? `<ellipse cx="90" cy="90" rx="40" ry="11" transform="rotate(-24 90 90)" fill="none" stroke="${accent}" stroke-width="1.4" stroke-opacity="0.85" />`
+          : '';
+
+        return `
+          ${rings}
+          <g class="edu-orbit-cw">
+            <circle cx="90" cy="16" r="3.4" fill="${accent}" />
+            <circle cx="164" cy="90" r="2.2" fill="currentColor" fill-opacity="0.65" />
+          </g>
+          <g class="edu-orbit-ccw">
+            <circle cx="45" cy="90" r="2.8" fill="${accent}" fill-opacity="0.9" />
+            ${slide.satellites >= 2 ? `<circle cx="135" cy="90" r="2.3" fill="currentColor" fill-opacity="0.75" />` : ''}
+            ${slide.satellites >= 3 ? `<circle cx="90" cy="45" r="2.1" fill="${accent}" />` : ''}
+          </g>
+          ${saturnRing}
+          <g class="edu-core-pulse">
+            <circle cx="90" cy="90" r="24" fill="var(--bg-surface)" stroke="${accent}" stroke-width="1.3" />
+            <text x="90" y="98" text-anchor="middle" fill="currentColor" font-size="22" font-weight="600" font-family="Inter, sans-serif">${slide.symbol}</text>
+          </g>
+        `;
+      }
+
+      function renderEducationSlide() {
+        const course = EDUCATION_COURSES[state.eduCourseKey] || EDUCATION_COURSES.essence;
+        const slides = course.slides;
+        const total = slides.length;
+        const idx = Math.max(0, Math.min(state.eduSlideIndex, total - 1));
+        state.eduSlideIndex = idx;
+        const slide = slides[idx];
+
+        els.eduProgressBars.innerHTML = slides
+          .map((_, i) => {
+            const passed = i <= idx;
+            return `<div class="h-1 flex-1 rounded-full transition-all duration-200" style="background-color: ${passed ? 'var(--accent-gold)' : 'var(--border-strong)'}; opacity: ${i === idx ? '1' : passed ? '0.6' : '0.35'};"></div>`;
+          })
+          .join('');
+
+        els.eduCourseMeta.textContent = course.meta;
+        els.eduPlanetSvg.innerHTML = buildOrbitalSvg(slide);
+        els.eduTag.textContent = slide.tag;
+        els.eduTag.style.color = slide.accent;
+        els.eduTitle.textContent = slide.title;
+        els.eduThesis.textContent = slide.thesis;
+        els.eduCaseLabel.textContent = slide.caseLabel;
+        els.eduCaseText.textContent = slide.caseText;
+
+        els.eduSlideContent.classList.remove('animate-fade-up');
+        void els.eduSlideContent.offsetWidth;
+        els.eduSlideContent.classList.add('animate-fade-up');
+
+        els.eduPrevBtn.disabled = idx === 0;
+        els.eduNextLabel.textContent = idx === total - 1 ? 'Завершить' : 'Дальше';
+      }
+
+      function openEducation(courseKey) {
+        hapticLight();
+        state.eduCourseKey = EDUCATION_COURSES[courseKey] ? courseKey : 'essence';
+        state.eduSlideIndex = 0;
+        closeDrawer();
+        els.educationOverlay.classList.add('open');
+        els.educationOverlay.style.opacity = '1';
+        els.educationOverlay.style.visibility = 'visible';
+        els.educationOverlay.style.pointerEvents = 'auto';
+        els.educationOverlay.style.transform = 'translateY(0)';
+        renderEducationSlide();
+      }
+
+      function closeEducation() {
+        hapticLight();
+        els.educationOverlay.classList.remove('open');
+        els.educationOverlay.style.opacity = '0';
+        els.educationOverlay.style.visibility = 'hidden';
+        els.educationOverlay.style.pointerEvents = 'none';
+      }
+
+      document.querySelectorAll('.edu-course-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          openEducation(btn.getAttribute('data-edu-course'));
+        });
+      });
+
+      els.closeEducationBtn.addEventListener('click', closeEducation);
+
+      els.eduPrevBtn.addEventListener('click', () => {
+        if (state.eduSlideIndex > 0) {
+          hapticLight();
+          state.eduSlideIndex -= 1;
+          renderEducationSlide();
+        }
+      });
+
+      els.eduNextBtn.addEventListener('click', () => {
+        const total = (EDUCATION_COURSES[state.eduCourseKey] || EDUCATION_COURSES.essence).slides.length;
+        hapticLight();
+        if (state.eduSlideIndex < total - 1) {
+          state.eduSlideIndex += 1;
+          renderEducationSlide();
+        } else {
+          closeEducation();
+        }
+      });
+
+      let touchStartX = 0;
+      els.eduSlideStage.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length > 0) touchStartX = e.touches[0].clientX;
+      }, { passive: true });
+
+      els.eduSlideStage.addEventListener('touchend', (e) => {
+        if (!e.changedTouches || e.changedTouches.length === 0) return;
+        const deltaX = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(deltaX) < 42) return;
+        const total = (EDUCATION_COURSES[state.eduCourseKey] || EDUCATION_COURSES.essence).slides.length;
+        if (deltaX < 0 && state.eduSlideIndex < total - 1) {
+          hapticLight();
+          state.eduSlideIndex += 1;
+          renderEducationSlide();
+        } else if (deltaX > 0 && state.eduSlideIndex > 0) {
+          hapticLight();
+          state.eduSlideIndex -= 1;
+          renderEducationSlide();
+        }
+      }, { passive: true });
+
+      // ===================================================================
+      // H. НАТАЛЬНЫЕ КАРТЫ + ВЫВОД ПОЛОЖЕНИЙ ПЛАНЕТ
+      // ===================================================================
+      function renderDrawerChartReadout(chart) {
+        const calc = chart && chart.calculated;
+        if (!calc || !Array.isArray(calc.planets)) {
+          els.drawerChartPlacements.innerHTML = `<div class="col-span-2 text-[11px]" style="color: var(--text-muted);">Нажми «Обновить» или создай карту после деплоя на Netlify</div>`;
+          return;
+        }
+        const wanted = ['Солнце', 'Луна', 'Меркурий', 'Венера', 'Марс', 'Сатурн', 'Плутон'];
+        const items = [];
+        if (calc.ascendant) {
+          items.push({ label: 'ASC', val: `${calc.ascendant.sign} ${calc.ascendant.degree}°` });
+        }
+        wanted.forEach((pName) => {
+          const p = calc.planets.find((x) => x.name === pName);
+          if (p) {
+            items.push({ label: p.name, val: `${p.sign} (${p.house}д)` });
+          }
+        });
+        els.drawerChartPlacements.innerHTML = items
+          .map((it) => `<div class="truncate"><span style="color: var(--text-primary); font-weight: 500;">${escapeHtml(it.label)}:</span> ${escapeHtml(it.val)}</div>`)
+          .join('');
+      }
+
+      function renderSavedCharts() {
+        els.savedCount.textContent = String(state.charts.length);
+        els.savedChartsList.innerHTML = '';
+
+        state.charts.forEach((chart) => {
+          const isActive = chart.id === state.activeChartId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-all cursor-pointer';
+
+          if (isActive) {
+            btn.style.backgroundColor = 'var(--bg-user-bubble)';
+            btn.style.color = 'var(--text-user-bubble)';
+          } else {
+            btn.style.backgroundColor = 'var(--bg-surface)';
+            btn.style.color = 'var(--text-primary)';
+          }
+
+          btn.innerHTML = `
+            <div class="min-w-0 pr-2">
+              <div class="text-[12.5px] font-semibold truncate">${escapeHtml(chart.name)}</div>
+              <div class="text-[10.5px] truncate" style="opacity: 0.74;">${escapeHtml(chart.date)} · ${escapeHtml(chart.time || '12:00')} · ${escapeHtml(chart.city || 'Москва')}</div>
+            </div>
+            <span class="shrink-0 text-[11px]" style="color: ${isActive ? 'var(--accent-gold)' : 'transparent'};">●</span>
+          `;
+
+          btn.addEventListener('click', async () => {
+            hapticLight();
+            state.activeChartId = chart.id;
+            state.section = 'natal';
+            renderSavedCharts();
+            updateHeaderAndCard();
+            await fetchCalculatedChart(chart);
+            renderDrawerChartReadout(chart);
+            updateHeaderAndCard();
+            closeDrawer();
+          });
+
+          els.savedChartsList.appendChild(btn);
+        });
+
+        renderDrawerChartReadout(getActiveChart());
+      }
+
+      els.recalcActiveChartBtn.addEventListener('click', async () => {
+        hapticLight();
+        const chart = getActiveChart();
+        els.recalcActiveChartBtn.textContent = 'Считаю...';
+        await fetchCalculatedChart(chart, true);
+        els.recalcActiveChartBtn.textContent = 'Обновить';
+        renderDrawerChartReadout(chart);
+        updateHeaderAndCard();
+      });
+
+      els.toggleAddChartBtn.addEventListener('click', () => {
+        hapticLight();
+        els.addChartForm.classList.toggle('hidden');
+        if (!els.addChartForm.classList.contains('hidden')) els.newChartName.focus();
+      });
+
+      els.cancelAddChartBtn.addEventListener('click', () => {
+        els.addChartForm.classList.add('hidden');
+        els.addChartForm.reset();
+      });
+
+      els.addChartForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = els.newChartName.value.trim();
+        const rawDate = els.newChartDate.value;
+        const time = els.newChartTime.value || '12:00';
+        const city = els.newChartCity.value.trim() || 'Москва';
+        if (!name || !rawDate) return;
+
+        els.saveChartSubmitBtn.disabled = true;
+        els.saveChartSubmitBtn.textContent = 'Расчёт...';
+
+        const newChart = {
+          id: 'chart-' + Date.now(),
+          name,
+          date: formatDateRu(rawDate),
+          isoDate: rawDate,
+          time,
+          city,
+          calculated: null
+        };
+
+        await fetchCalculatedChart(newChart, true);
+
+        state.charts.unshift(newChart);
+        state.activeChartId = newChart.id;
+        state.section = 'natal';
+        saveList(CHARTS_KEY, state.charts);
+
+        els.saveChartSubmitBtn.disabled = false;
+        els.saveChartSubmitBtn.textContent = 'Рассчитать и сохранить';
+        els.addChartForm.reset();
+        els.addChartForm.classList.add('hidden');
+        hapticLight();
+
+        renderSavedCharts();
+        renderSynastryControls();
+        updateHeaderAndCard();
+        closeDrawer();
+      });
+
+      // ===================================================================
+      // I. АРКАНЫ
+      // ===================================================================
+      function populateArcanaSelect() {
+        els.newArcanaSelect.innerHTML = MAJOR_ARCANA_DECK
+          .map((a) => `<option value="${a.num}">${a.roman} · ${escapeHtml(a.name)}</option>`)
+          .join('');
+      }
+
+      els.newArcanaDate.addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        const calculatedNum = calcArcanaFromDate(e.target.value);
+        els.newArcanaSelect.value = String(calculatedNum);
+      });
+
+      function renderSavedArcanas() {
+        els.savedArcanaCount.textContent = String(state.arcanas.length);
+        els.savedArcanasList.innerHTML = '';
+
+        state.arcanas.forEach((item) => {
+          const info = getArcanaInfo(item.arcanaNum);
+          const isActive = item.id === state.activeArcanaId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-left transition-all cursor-pointer';
+
+          if (isActive) {
+            btn.style.backgroundColor = 'var(--bg-user-bubble)';
+            btn.style.color = 'var(--text-user-bubble)';
+          } else {
+            btn.style.backgroundColor = 'var(--bg-surface)';
+            btn.style.color = 'var(--text-primary)';
+          }
+
+          btn.innerHTML = `
+            <div class="min-w-0 pr-2">
+              <div class="text-[12.5px] font-semibold truncate">${escapeHtml(info.roman)} · ${escapeHtml(info.name)}</div>
+              <div class="text-[10.5px] truncate" style="opacity: 0.74;">${escapeHtml(item.label)}${item.date ? ' · ' + escapeHtml(item.date) : ''}</div>
+            </div>
+            <span class="shrink-0 text-[11px]" style="color: ${isActive ? 'var(--accent-gold)' : 'transparent'};">●</span>
+          `;
+
+          btn.addEventListener('click', () => {
+            hapticLight();
+            state.activeArcanaId = item.id;
+            state.section = 'arcana';
+            renderSavedArcanas();
+            updateHeaderAndCard();
+            closeDrawer();
+          });
+
+          els.savedArcanasList.appendChild(btn);
+        });
+      }
+
+      els.toggleAddArcanaBtn.addEventListener('click', () => {
+        hapticLight();
+        els.addArcanaForm.classList.toggle('hidden');
+        if (!els.addArcanaForm.classList.contains('hidden')) els.newArcanaLabel.focus();
+      });
+
+      els.cancelAddArcanaBtn.addEventListener('click', () => {
+        els.addArcanaForm.classList.add('hidden');
+        els.addArcanaForm.reset();
+      });
+
+      els.addArcanaForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const label = els.newArcanaLabel.value.trim();
+        const rawDate = els.newArcanaDate.value;
+        const arcanaNum = Number(els.newArcanaSelect.value) || 1;
+        if (!label) return;
+
+        const newItem = {
+          id: 'arc-' + Date.now(),
+          label,
+          arcanaNum,
+          date: rawDate ? formatDateRu(rawDate) : ''
+        };
+
+        state.arcanas.unshift(newItem);
+        state.activeArcanaId = newItem.id;
+        state.section = 'arcana';
+        saveList(ARCANAS_KEY, state.arcanas);
+
+        els.addArcanaForm.reset();
+        els.addArcanaForm.classList.add('hidden');
+        hapticLight();
+
+        renderSavedArcanas();
+        renderSynastryControls();
+        updateHeaderAndCard();
+        closeDrawer();
+      });
+
+      // ===================================================================
+      // J. СИНАСТРИЯ И ТРАНЗИТЫ
+      // ===================================================================
+      function renderSynastryControls() {
+        document.querySelectorAll('.synastry-mode-pill').forEach((pill) => {
+          const active = pill.getAttribute('data-synastry-mode') === state.synastryMode;
+          pill.style.backgroundColor = active ? 'var(--bg-user-bubble)' : 'transparent';
+          pill.style.color = active ? 'var(--text-user-bubble)' : 'var(--text-secondary)';
+        });
+
+        const optionsList = state.synastryMode === 'arcana'
+          ? state.arcanas.map((a) => {
+              const info = getArcanaInfo(a.arcanaNum);
+              return { id: a.id, text: `${a.label} — ${info.roman} ${info.name}` };
+            })
+          : state.charts.map((c) => ({ id: c.id, text: `${c.name} (${c.date})` }));
+
+        if (!optionsList.some((o) => o.id === state.synastryPartner1Id)) {
+          state.synastryPartner1Id = optionsList[0].id;
+        }
+        if (!optionsList.some((o) => o.id === state.synastryPartner2Id)) {
+          state.synastryPartner2Id = (optionsList[1] || optionsList[0]).id;
+        }
+
+        const html = optionsList
+          .map((o) => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.text)}</option>`)
+          .join('');
+
+        els.synastryPartner1.innerHTML = html;
+        els.synastryPartner2.innerHTML = html;
+        els.synastryPartner1.value = state.synastryPartner1Id;
+        els.synastryPartner2.value = state.synastryPartner2Id;
+      }
+
+      document.querySelectorAll('.synastry-mode-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          hapticLight();
+          state.synastryMode = pill.getAttribute('data-synastry-mode');
+          renderSynastryControls();
+          if (state.section === 'synastry') updateHeaderAndCard();
+        });
+      });
+
+      els.synastryPartner1.addEventListener('change', (e) => {
+        state.synastryPartner1Id = e.target.value;
+        if (state.section === 'synastry') updateHeaderAndCard();
+      });
+
+      els.synastryPartner2.addEventListener('change', (e) => {
+        state.synastryPartner2Id = e.target.value;
+        if (state.section === 'synastry') updateHeaderAndCard();
+      });
+
+      els.applySynastryBtn.addEventListener('click', () => {
+        hapticLight();
+        state.section = 'synastry';
+        updateHeaderAndCard();
+        closeDrawer();
+        const pair = getSynastryPair();
+        const modeLabel = state.synastryMode === 'arcana' ? 'по Арканам' : 'по Натальным картам';
+        sendMessage(`Синастрия ${modeLabel}: ${pair.short}`);
+      });
+
+      document.querySelectorAll('.transit-pill').forEach((pill) => {
+        pill.addEventListener('click', () => {
+          hapticLight();
+          state.transitPeriod = pill.getAttribute('data-transit-period');
+          state.section = 'transits';
+          updateHeaderAndCard();
+        });
+      });
+
+      els.applyTransitsBtn.addEventListener('click', () => {
+        hapticLight();
+        state.section = 'transits';
+        updateHeaderAndCard();
+        closeDrawer();
+        const chart = getActiveChart();
+        sendMessage(`Транзитный прогноз (${state.transitPeriod.toLowerCase()}) для карты ${chart.name}`);
+      });
+
+      // ===================================================================
+      // K. ОБНОВЛЕНИЕ ШАПКИ И КОНТЕКСТНОЙ КАРТОЧКИ НА ГЛАВНОМ ЭКРАНЕ
+      // ===================================================================
+      function renderPlanetsStrip(chart) {
+        const calc = chart && chart.calculated;
+        if (!calc || !Array.isArray(calc.planets)) {
+          els.modePlanetsStrip.innerHTML = `<span style="color: var(--text-muted);">Расчёт планет подгрузится автоматически при запросе или в меню «Наталка»</span>`;
+          return;
+        }
+        const keyNames = ['Солнце', 'Луна', 'Марс', 'Сатурн', 'Плутон'];
+        const badges = [];
+        if (calc.ascendant) {
+          badges.push(`ASC ${calc.ascendant.sign}`);
+        }
+        keyNames.forEach((n) => {
+          const p = calc.planets.find((x) => x.name === n);
+          if (p) badges.push(`${p.name}: ${p.sign} (${p.house}д)`);
+        });
+        els.modePlanetsStrip.innerHTML = badges
+          .map((b) => `<span class="px-2 py-0.5 rounded-md" style="background-color: var(--bg-app); border: 1px solid var(--border-subtle);">${escapeHtml(b)}</span>`)
+          .join('');
+      }
+
+      function updateHeaderAndCard() {
+        const chart = getActiveChart();
+        const arcanaProfile = getActiveArcana();
+        const arcanaInfo = getArcanaInfo(arcanaProfile.arcanaNum);
+
+        document.querySelectorAll('.menu-section-btn').forEach((btn) => {
+          const isSelected = btn.getAttribute('data-section') === state.section;
+          const dot = btn.querySelector('.section-dot');
+          btn.style.backgroundColor = isSelected ? 'var(--bg-surface)' : 'transparent';
+          if (dot) dot.classList.toggle('hidden', !isSelected);
+        });
+
+        document.querySelectorAll('.transit-pill').forEach((pill) => {
+          const active = pill.getAttribute('data-transit-period') === state.transitPeriod;
+          pill.style.backgroundColor = active ? 'var(--bg-user-bubble)' : 'var(--bg-surface)';
+          pill.style.color = active ? 'var(--text-user-bubble)' : 'var(--text-secondary)';
+          pill.style.border = active ? '1px solid var(--bg-user-bubble)' : '1px solid var(--border-subtle)';
+        });
+
+        if (state.section === 'natal') {
+          els.headerTitle.textContent = 'Наталка';
+          els.headerSubtitle.textContent = `${chart.name} · ${chart.date}`;
+          els.modeBadgeText.textContent = `Наталка · ${chart.name}`;
+          els.modeInfoTitle.textContent = chart.name;
+          els.modeInfoDesc.textContent = `${chart.date} · ${chart.time || '12:00'} · ${chart.city || 'Москва'}`;
+          els.modeInfoPill.textContent = 'Наталка';
+          renderPlanetsStrip(chart);
+        } else if (state.section === 'arcana') {
+          els.headerTitle.textContent = 'Арканы';
+          els.headerSubtitle.textContent = `${arcanaInfo.roman} ${arcanaInfo.name} · ${arcanaProfile.label}`;
+          els.modeBadgeText.textContent = `Аркан ${arcanaInfo.roman} · ${arcanaInfo.name}`;
+          els.modeInfoTitle.textContent = `${arcanaInfo.roman} · ${arcanaInfo.name} (${arcanaProfile.label})`;
+          els.modeInfoDesc.textContent = arcanaInfo.keyword;
+          els.modeInfoPill.textContent = `Аркан ${arcanaInfo.num}`;
+          els.modePlanetsStrip.innerHTML = `<span style="color: var(--text-secondary);">Архетип: ${escapeHtml(arcanaInfo.keyword)}</span>`;
+        } else if (state.section === 'synastry') {
+          const pair = getSynastryPair();
+          const modeLabel = state.synastryMode === 'arcana' ? 'Арканы' : 'Наталки';
+          els.headerTitle.textContent = 'Синастрия';
+          els.headerSubtitle.textContent = `${modeLabel} · ${pair.short}`;
+          els.modeBadgeText.textContent = `Синастрия · ${modeLabel}`;
+          els.modeInfoTitle.textContent = pair.short;
+          els.modeInfoDesc.textContent = `${pair.first} × ${pair.second}`;
+          els.modeInfoPill.textContent = modeLabel;
+          els.modePlanetsStrip.innerHTML = `<span style="color: var(--text-secondary);">Режим сравнения: ${escapeHtml(modeLabel)}</span>`;
+        } else if (state.section === 'transits') {
+          els.headerTitle.textContent = 'Транзиты';
+          els.headerSubtitle.textContent = `${chart.name} · ${state.transitPeriod}`;
+          els.modeBadgeText.textContent = `Транзиты · ${state.transitPeriod}`;
+          els.modeInfoTitle.textContent = `Прогноз на ${state.transitPeriod.toLowerCase()}`;
+          els.modeInfoDesc.textContent = `Карта: ${chart.name} (${chart.date}, ${chart.city || 'Москва'})`;
+          els.modeInfoPill.textContent = state.transitPeriod;
+          renderPlanetsStrip(chart);
+        }
+      }
+
+      document.querySelectorAll('.menu-section-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          hapticLight();
+          state.section = btn.getAttribute('data-section');
+          resetToWelcome();
+          updateHeaderAndCard();
+          closeDrawer();
+        });
+      });
+
+      // ===================================================================
+      // L. ЧИПСЫ-ПОДСКАЗКИ И ЖИВОЙ ЧАТ С /.netlify/functions/chat
+      // ===================================================================
+      function renderChips() {
+        els.chipsContainer.innerHTML = '';
+        const paletteKey = state.theme === 'light' ? 'light' : 'dark';
+
+        QUICK_CHIPS.forEach((chip) => {
+          const colors = chip[paletteKey];
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl text-[12.5px] font-medium leading-snug transition-all duration-150 active:scale-[0.97] cursor-pointer';
+          btn.style.backgroundColor = colors.bg;
+          btn.style.border = `1px solid ${colors.border}`;
+          btn.style.color = colors.color;
+
+          btn.innerHTML = `<span class="shrink-0 opacity-90">${chip.icon}</span><span>${escapeHtml(chip.text)}</span>`;
+
+          btn.addEventListener('click', () => {
+            if (state.isTyping) return;
+            hapticLight();
+            els.chatInput.value = chip.text;
+            autoResizeTextarea();
+            els.inputPill.classList.add('input-flash');
+            setTimeout(() => {
+              els.inputPill.classList.remove('input-flash');
+              sendMessage(chip.text);
+            }, 180);
+          });
+
+          els.chipsContainer.appendChild(btn);
+        });
+      }
+
+      function autoResizeTextarea() {
+        els.chatInput.style.height = 'auto';
+        els.chatInput.style.height = Math.min(els.chatInput.scrollHeight, 120) + 'px';
+      }
+
+      els.chatInput.addEventListener('input', autoResizeTextarea);
+
+      els.chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          els.chatForm.dispatchEvent(new Event('submit'));
+        }
+      });
+
+      function scrollToBottom() {
+        requestAnimationFrame(() => {
+          els.mainScroll.scrollTop = els.mainScroll.scrollHeight;
+        });
+      }
+
+      function switchToChatView() {
+        if (!state.isChatActive) {
+          state.isChatActive = true;
+          els.welcomeView.classList.add('hidden');
+          els.chatView.classList.remove('hidden');
+          els.chatView.classList.add('flex');
+          els.resetBar.classList.remove('hidden');
+          els.resetBar.classList.add('flex');
+        }
+      }
+
+      function resetToWelcome() {
+        state.isChatActive = false;
+        state.isTyping = false;
+        els.chatMessages.innerHTML = '';
+        els.chatView.classList.add('hidden');
+        els.chatView.classList.remove('flex');
+        els.welcomeView.classList.remove('hidden');
+        els.resetBar.classList.add('hidden');
+        els.resetBar.classList.remove('flex');
+        els.chatInput.value = '';
+        autoResizeTextarea();
+        els.mainScroll.scrollTop = 0;
+      }
+
+      els.resetChatBtn.addEventListener('click', () => {
+        hapticLight();
+        resetToWelcome();
+      });
+
+      function appendUserBubble(text) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex justify-end animate-fade-up';
+        wrapper.innerHTML = `
+          <div
+            class="max-w-[84%] px-4 py-2.5 rounded-[20px] rounded-br-[6px] text-[14.5px] leading-[1.45]"
+            style="background-color: var(--bg-user-bubble); color: var(--text-user-bubble);"
+          >${escapeHtml(text)}</div>
+        `;
+        els.chatMessages.appendChild(wrapper);
+        scrollToBottom();
+      }
+
+      function appendTypingIndicator() {
+        const wrapper = document.createElement('div');
+        wrapper.id = 'typing-indicator';
+        wrapper.className = 'flex items-start gap-2.5 animate-fade-up';
+        wrapper.innerHTML = `
+          <div
+            class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[12px] mt-0.5"
+            style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--accent-gold);"
+          >✦</div>
+          <div
+            class="px-4 py-3 rounded-[20px] rounded-bl-[6px] flex items-center gap-1.5"
+            style="background-color: var(--bg-ai-bubble); border: 1px solid var(--border-subtle);"
+          >
+            <span class="typing-dot w-1.5 h-1.5 rounded-full" style="background-color: var(--text-secondary);"></span>
+            <span class="typing-dot w-1.5 h-1.5 rounded-full" style="background-color: var(--text-secondary);"></span>
+            <span class="typing-dot w-1.5 h-1.5 rounded-full" style="background-color: var(--text-secondary);"></span>
+          </div>
+        `;
+        els.chatMessages.appendChild(wrapper);
+        scrollToBottom();
+      }
+
+      function removeTypingIndicator() {
+        const el = document.getElementById('typing-indicator');
+        if (el) el.remove();
+      }
+
+      function formatReplyHtml(rawText, contextLabel) {
+        const lines = String(rawText || '')
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+
+        const bodyHtml = lines
+          .map((line) => {
+            const clean = line.replace(/^[-*•]\s*/, '');
+            const formatted = escapeHtml(clean).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+            if (/^[-*•]\s*/.test(line)) {
+              return `<div class="flex gap-2"><span class="shrink-0" style="color: var(--accent-gold);">•</span><span>${formatted}</span></div>`;
+            }
+            return `<p class="m-0">${formatted}</p>`;
+          })
+          .join('');
+
+        return `
+          <div class="space-y-2 text-[13.5px] leading-[1.5]" style="color: var(--text-primary); opacity: 0.94;">
+            ${bodyHtml}
+          </div>
+          <div class="mt-3 pt-2 text-[11px]" style="border-top: 1px solid var(--border-subtle); color: var(--text-muted);">
+            Контекст: <span class="font-medium" style="color: var(--text-secondary);">${escapeHtml(contextLabel)}</span>
+          </div>
+        `;
+      }
+
+      function appendAiBubble(htmlContent) {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex items-start gap-2.5 animate-fade-up';
+        wrapper.innerHTML = `
+          <div
+            class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-[12px] mt-0.5"
+            style="background-color: var(--bg-surface); border: 1px solid var(--border-subtle); color: var(--accent-gold);"
+          >✦</div>
+          <div
+            class="flex-1 min-w-0 px-4 py-3.5 rounded-[20px] rounded-bl-[6px]"
+            style="background-color: var(--bg-ai-bubble); border: 1px solid var(--border-subtle);"
+          >${htmlContent}</div>
+        `;
+        els.chatMessages.appendChild(wrapper);
+        scrollToBottom();
+      }
+
+      async function buildContextPayload() {
+        if (state.section === 'arcana') {
+          const arcProfile = getActiveArcana();
+          const arcInfo = getArcanaInfo(arcProfile.arcanaNum);
+          return {
+            label: `Аркан ${arcInfo.roman} · ${arcInfo.name} (${arcProfile.label})`,
+            chartData: {
+              type: 'arcana',
+              label: arcProfile.label,
+              arcanaNumber: arcInfo.num,
+              roman: arcInfo.roman,
+              name: arcInfo.name,
+              keyword: arcInfo.keyword
+            }
+          };
+        }
+
+        if (state.section === 'synastry') {
+          const pair = getSynastryPair();
+          if (state.synastryMode === 'arcana') {
+            return {
+              label: `Синастрия (Арканы) · ${pair.short}`,
+              chartData: {
+                type: 'synastry_arcana',
+                partner1: { label: pair.p1.label, arcana: pair.a1 },
+                partner2: { label: pair.p2.label, arcana: pair.a2 }
+              }
+            };
+          }
+          const synced = await fetchSynastryCharts(pair.c1, pair.c2);
+          return {
+            label: `Синастрия (Наталки) · ${pair.short}`,
+            chartData: {
+              type: 'synastry_natal',
+              partner1: synced.chart1,
+              partner2: synced.chart2
+            }
+          };
+        }
+
+        const chart = getActiveChart();
+        const calculated = await fetchCalculatedChart(chart);
+        renderDrawerChartReadout(chart);
+        updateHeaderAndCard();
+
+        return {
+          label: `${chart.name} · ${chart.date} (${chart.city || 'Москва'})`,
+          chartData: calculated || {
+            name: chart.name,
+            date: chart.date,
+            time: chart.time,
+            city: chart.city
+          }
+        };
+      }
+
+      async function sendMessage(rawText) {
+        const text = rawText.trim().slice(0, 220);
+        if (!text || state.isTyping) return;
+
+        switchToChatView();
+        els.chatInput.value = '';
+        autoResizeTextarea();
+        state.isTyping = true;
+        els.sendBtn.disabled = true;
+
+        appendUserBubble(text);
+        appendTypingIndicator();
+
+        try {
+          const ctx = await buildContextPayload();
+
+          const res = await fetch(API_CHAT_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              message: text,
+              mode: state.section,
+              transitPeriod: state.section === 'transits' ? state.transitPeriod : undefined,
+              chartData: ctx.chartData
+            })
+          });
+
+          const data = await res.json();
+          removeTypingIndicator();
+
+          if (!res.ok) {
+            appendAiBubble(formatReplyHtml(data.reply || `Ошибка сервера (${res.status})`, ctx.label));
+          } else {
+            state.backendOnline = true;
+            updateBackendBadge();
+            appendAiBubble(formatReplyHtml(data.reply || 'Пустой ответ от движка.', ctx.label));
+          }
+        } catch (err) {
+          removeTypingIndicator();
+          state.backendOnline = false;
+          updateBackendBadge();
+          appendAiBubble(
+            formatReplyHtml(
+              'Нет связи с /.netlify/functions/chat. Убедись, что index.html и package.json лежат в корне репозитория, а chat.js и chart.js — в папке netlify/functions/.',
+              getActiveChart().name
+            )
+          );
+        } finally {
+          state.isTyping = false;
+          els.sendBtn.disabled = false;
+        }
+      }
+
+      els.chatForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!els.chatInput.value.trim()) return;
+        hapticLight();
+        sendMessage(els.chatInput.value);
+      });
+
+      // ===================================================================
+      // M. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
+      // ===================================================================
+      async function initApp() {
+        forceCloseAllOverlays();
+        populateArcanaSelect();
+        try {
+          const tg = window.Telegram && window.Telegram.WebApp;
+          if (tg) {
+            tg.ready();
+            tg.expand();
+          }
+        } catch (e) {}
+
+        applyTheme(state.theme);
+
+        // Фоново подгружаем расчёт активной натальной карты с бэкенда
+        const activeChart = getActiveChart();
+        await fetchCalculatedChart(activeChart);
+        renderDrawerChartReadout(activeChart);
+        updateHeaderAndCard();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>
